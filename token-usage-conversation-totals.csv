@@ -1,0 +1,4 @@
+provider_id,provider_name,model_id,model_name,request_count,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,cache_write_5m_tokens,cache_write_1h_tokens,total_tokens,is_estimated,input_cost_usd,output_cost_usd,cache_read_cost_usd,cache_write_cost_usd,cache_write_5m_cost_usd,cache_write_1h_cost_usd,total_cost_usd
+positai,Posit AI Pass,zai-org/GLM-5.3-Flash,GLM 5.3 Flash,604,0,289856,53134592,1076720,0,0,54397295,false,0,0.15942,1.75344,0.17766,0,0,2.09052
+positai,Posit AI Pass,claude-haiku-5-5,Claude Haiku 5.5,503,176022,120104,2876352,229927,229927,0,3402405,false,0.01936,0.06606,0.03164,0,0.03161,0,0.14867
+,,,,1107,176022,409960,56010944,1306647,229927,0,57799700,false,0.01936,0.22548,1.78508,0.17766,0.03161,0,2.2392

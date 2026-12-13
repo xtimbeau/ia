@@ -1,0 +1,58 @@
+e pense qu'il n'y a pas de GPU massifs dans ces datacenters. L'unité utilisée par epoch ai c'est l'équivalent H100 et les datacenters qu'ils répertorient ont généralement plusieurs milliers de ces engins.
+
+Un H100 c'est 80Gb de (v)RAM, 700w de puissance, 16k CUDA cores, 32TFlop de puissance de calcul en fp64. C'est 25k€ et ca vient en version x4 dans un mini serveur (DGX H100).
+Un h200, c'est mieux, GB300 encore mieux, a100 c'est moins bien, y a des concurrents, il est d'usage d'utiliser le h100 en base de comparaison (en mémoire, en puissance de calcul, en capacité IA, plusieurs métriques sont possibles). En fait, le h100 reste la référence parce que si certains systèmes sont plus efficients sur certains cas d'usage y a rien qui enterre le H100.
+
+Ca ressemble à ça (des h100) :
+ image.pnge
+
+Chaque cube (4 par armoire) est un DGX qui empaquette 4 h100 (16 par armoire). La sur la photo tu as 8 armoires soit 128 GPU, soit 100kW de puissance électrique et 2 millions de coeur CUDA ou 4 petapflop de puissance de calcul. Jean Zay 4, le super calculateur du plateau d'orsay (128 pflops) est fait avec ça. En gros, Jean Zay 4 c'est 32 fois la photo (3MW). (sans compter le stockage le réseau babla).
+
+Le centre de calcul au portugal, c'est 2 000 armoires soit 250 fois la photo (25MW ?), ou 8 Jean Zay 4.
+
+Claude me dit ça, qui confirme mais affine considérablement. Pas de centres actuellement répertoriés qui atteingnent la puissance du centre au Portugal (Sesterce ou le machin du CEA sont les plus gros en France, c'est le tiers du portugal mais c'est pas les mêmes usages donc c'est assez difficile de strictement les comparer).
+Oui, la France a des H100. Les grands parcs publics comptent de quelques centaines à quelques milliers de GPU par site. C’est petit à côté des clusters américains, qui dépassent 100 000 GPU. Les grands volumes arrivent maintenant avec la génération suivante de puces Nvidia (Blackwell : GB200/GB300).
+
+Parcs H100 (et équivalents) connus
+
+Site	Opérateur	GPU	Lieu
+Jean Zay (extension 2024)	GENCI / CNRS-IDRIS	1 456 H100, plus 416 A100 et 1 832 V100 (environ 126 PFlops au total)	Orsay
+Nabuchodonosor	Scaleway (Iliad)	environ 1 000 H100 (DGX SuperPOD, 2023)	Paris
+Sesterce, phase 2	Sesterce	environ 4 100 H100, plus environ 6 100 H200	Paris
+EXA1-HE	CEA	environ 4 600 GH200 (Grace Hopper)	Bruyères-le-Châtel
+À cela s’ajoutent des H100 non chiffrés publiquement chez les clouds (OVHcloud, AWS, Azure, Google) et dans les instances privées des labos d’IA.
+
+Sources de données
+
+Epoch AI, base « GPU Clusters » : plus de 500 clusters dans le monde, licence CC BY 4.0, téléchargeable en CSV. Elle est désormais remplacée par la base « AI data centers » d’Epoch. Epoch estime n’en couvrir que 10 à 20 % de la puissance mondiale.
+Flopper.io : recense 19 sites en France, dont 14 existants et 5 planifiés, avec le nombre de GPU et la puissance électrique. L’outil est pratique, mais c’est une agrégation privée de méthode peu documentée.
+Top500 : il ne couvre que les supercalculateurs publics et académiques qui ont fait tourner le benchmark, donc pas les clouds privés.
+RTE : environ 14 GW de demandes de raccordement liées aux data centers. C’est un indicateur indirect, mais solide, du pipeline de projets.
+Projets futurs
+
+Campus Mistral / Nvidia / Bpifrance / MGX à Bruyères-le-Châtel (exploité par Eclairion) :
+Première phase : 44 MW et environ 13 800 GB300, financés en partie par 830 M$ de dette levés par Mistral en mars 2026.
+Cible : 1,4 GW avant 2030.
+Les chiffres varient selon les annonces (18 000 GB200 annoncés à VivaTech 2025, 13 800 GB300 ensuite). Je n’ai pas pu confirmer l’état de mise en service en novembre 2026.
+Fluidstack : protocole d’accord pour un campus de 1 GW, environ 500 000 GB200 selon Flopper.
+Sesterce : plusieurs campus planifiés (Grand Est, Sud, Valence), annoncés à plusieurs centaines de milliers de GB200 au total.
+Engagements annoncés au sommet IA de février 2025 (109 Md€ au total) :
+MGX : 30 à 50 Md€ pour un campus de 1 GW ;
+Brookfield : 20 Md€ ;
+Bpifrance : 10 Md€ ;
+Microsoft : 4 Md€ et jusqu’à 25 000 GPU ;
+Iliad, Orange et Thales : 3 Md€ ;
+AWS : 1,2 Md€.
+Côté public : l’exascale européen « Alice Recoque » (GENCI/CEA, sur puces AMD) et la candidature française aux « AI gigafactories » de l’UE.
+Ces annonces, surtout les chiffres de Sesterce et Fluidstack, sont des intentions qui dépendent du raccordement électrique et du financement. Il faut les escompter fortement par rapport à ce qui sera réellement livré.
+
+Sources :
+
+Flopper – AI GPU datacenters in France
+DCD – Jean Zay H100
+Epoch AI – GPU Clusters
+Epoch AI – Documentation
+Tech-insider – 109 Md€ de data centers IA
+Tech-insider – Mistral 830 M$
+SDxCentral – Fluidstack 1 GW
+Interface – AI gigafactories

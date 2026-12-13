@@ -1,0 +1,678 @@
+---
+title: "L'IA, un défi pour l'Europe"
+subtitle: "GPU, centres de données, capital — où en est la France ?"
+author: "Xavier Timbeau"
+date: 2026-12-14
+format:
+  pres-revealjs:
+    logo: www/cournot.png
+execute:
+  echo: false
+  warning: false
+---
+
+```{r setup}
+#| include: false
+ofce::init_qmd()
+d <- ofce::source_data("data/epoch.r")
+aujourdhui <- format(Sys.Date(), "%d/%m/%Y")
+options(ofce.base_size = 14)
+```
+
+## Trois écarts, une même histoire
+
+::: {.columns}
+::: {.column width="48%"}
+
+- **Calcul installé** : 14,7 millions d'équivalents H100 aux États-Unis,
+  296 000 dans toute l'Europe — soit **2 %**
+- **Électricité** : 13,4 GW pour l'IA américaine,
+  0,27 GW en Europe — soit **2 %**
+- **Capital** : 507 Md$ investis aux États-Unis,
+  10 Md$ en Europe — soit **2 %**
+
+:::
+::: {.column width="48%"}
+
+Un seul centre américain, *Colossus 2* (xAI/SpaceX, Memphis),
+pèse **1,5 million d'équivalents H100** :
+**cinq fois toute l'Europe**, **28 fois toute la France**.
+
+La Malaisie — qui héberge les centres de ByteDance et des opérateurs
+américains — compte **cinq fois plus** de GPU que l'Europe entière.
+
+:::
+:::
+
+## Capacité, électricité et capital des grands centres de données IA
+
+```{r}
+#| label: fig-ecart
+#| fig-cap: ""
+#| fig-asp: 0.45
+cc <- ofce::ife_palette_focus()
+
+metriques <- d$regions |>
+  transmute(region,
+            `Éq. H100 (millions)` = h100eq / 1e6,
+            `Électricité (GW)` = mw / 1000,
+            `Capital (Mds $)` = capex) |>
+  pivot_longer(-region, names_to = "metrique", values_to = "valeur") |>
+  mutate(region = factor(region, levels = c("États-Unis", "Asie du Sud-Est",
+                                            "Chine", "Europe", "Moyen-Orient")),
+         cible = factor(region == "Europe", levels = c(FALSE, TRUE),
+                        labels = c("autres", "Europe")))
+
+tt <- metriques |>
+  mutate(infobulle = str_c("<b>", region, "</b><br>",
+                           fmt_val(valeur), " — ", metrique))
+
+(ggplot(tt) +
+  aes(y = region, x = valeur, fill = cible, tooltip = infobulle, data_id = region) +
+  geom_col_interactive(width = 0.65, show.legend = FALSE) +
+  geom_marquee(
+    aes(label = fmt_val(valeur), 
+        color = cible),
+    fill = NA,
+    hjust = -0.1, size = 10, size.unit = "pt",
+    show.legend = FALSE) +
+  facet_wrap(~metrique, scales = "free_x") +
+  theme_ofce(
+    axis.text.y = element_marquee(vjust=0.5)
+  ) +
+  scale_fill_manual(
+    aesthetics = c("fill", "color"),
+    values = c(autres = unname(cc["contexte"]),
+                               Europe = unname(cc["serie"]))) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.25))) +
+  xlab(NULL) + ylab(NULL) +
+  ofce_caption(source = "Epoch AI, « AI data centers », téléchargé le {aujourdhui}, CC BY 4.0",
+               note = "101 grands centres de données IA recensés ; Epoch AI estime couvrir 10 à 20 % de la puissance IA mondiale.",
+               lecture = "L'Asie du Sud-Est regroupe la Malaisie et l'Indonésie (centres ByteDance et opérateurs américains).")) |>
+  girafy(r = -1)
+```
+
+## Les plus grands centres de données IA du monde
+
+```{r}
+#| label: fig-centres
+#| fig-cap: ""
+#| fig-asp: 0.55
+europe_total <- sum(d$regions$h100eq[d$regions$region == "Europe"])
+france_total <- d$centres$h100eq[d$centres$Country == "France"]
+
+# unité : équivalent Jean Zay 4 (1 456 H100 + 416 A100 + 1 832 V100,
+# à puissance tenseur BF16/FP16 ; V100 : 125 TFLOP/s)
+h100_tf <- d$gpu$bf16_tflops[str_detect(d$gpu$gpu, "H100")]
+a100_tf <- d$gpu$bf16_tflops[str_detect(d$gpu$gpu, "A100")]
+jz4 <- 1456 + 416 * a100_tf / h100_tf + 1832 * 125 / h100_tf
+
+ii <- ife_palette()
+
+top10 <- d$centres |>
+  slice_max(h100eq, n = 10) |>
+  mutate(nom = str_remove(Name, " \\(North\\)"),
+         proprietaire = if_else(is.na(Owner) & str_detect(Name, "DayOne"),
+                                "ByteDance", str_remove(coalesce(Owner, Country), " #.*")),
+         pays = recode(Country, "United States" = "États-Unis",
+                       "Malaysia" = "Malaisie", .default = Country),
+         eq_jz4 = h100eq / jz4)
+
+# waffle : un carré = un équivalent Jean Zay 4, rangées de `W` carrés par centre
+W <- 100
+
+waf <- bind_rows(
+  top10 |>
+    arrange(desc(eq_jz4)) |>
+    mutate(n = round(eq_jz4)),
+  tibble(nom = c("Europe entière", "France entière"),
+         pays = "Repère",
+         proprietaire = NA_character_,
+         # Europe : total Epoch ; France : total du tableau « la France aujourd'hui »
+         # (Epoch ne recense qu'une partie des sites français)
+         n = round(c(europe_total, 53000) / jz4),
+         eq_jz4 = n)) |>
+  mutate(rangees = ceiling(n / W),
+         cum = lag(cumsum(rangees), default = 0),
+         bande = row_number(),
+         infobulle = str_c("<b>", nom, "</b>",
+                           if_else(pays == "Repère", "<br>tous centres confondus",
+                                   str_c(" (", proprietaire, ", ", pays, ")")),
+                           "<br>", fmt_val(n), " éq. JZ4"))
+total_rangees <- sum(waf$rangees)
+
+carres <- waf |>
+  tidyr::uncount(n) |>
+  group_by(bande) |>
+  mutate(k = row_number() - 1) |>
+  ungroup() |>
+  mutate(x = k %% W + 0.5,
+         y = total_rangees - cum - (bande - 1) * 0.8 - k %/% W - 0.5)
+
+centre_y <- waf |>
+  mutate(cy = total_rangees - cum - (rangees - 1) / 2 - 0.5 - (bande - 1) * 0.8)
+
+(ggplot(carres) +
+  aes(x = x, y = y, fill = pays, tooltip = infobulle) +
+  geom_tile_interactive(width = 0.92, height = 0.8) +
+  geom_marquee(
+    data = filter(centre_y, !is.na(proprietaire)),
+    aes(x = 0.8, y = cy, label = proprietaire),
+    fill = "white", color = "black",
+    hjust = 0, size = 8, size.unit = "pt", inherit.aes = FALSE) +
+  scale_y_continuous(breaks = centre_y$cy, labels = centre_y$nom,
+                     expand = expansion(mult = c(0, 0))) +
+  scale_x_continuous(breaks = NULL, expand = expansion(mult = c(0, 0))) +
+  scale_fill_manual(values = c(`États-Unis` = ii[1], `Malaisie` = ii[2],
+                               `Repère` = "#B4B1B8"),
+                    breaks = c("États-Unis", "Malaisie")) +
+  theme_ofce() +
+  theme(
+    legend.position = "bottom",
+    legend.direction = "horizontal",
+    axis.text.y = element_marquee(vjust=0.5, size = rel(0.6)),
+    axis.text.x = element_blank(), 
+    axis.ticks.x = element_blank(),
+    axis.title.x = element_blank(), axis.line.x = element_blank(),
+    panel.grid = element_blank()) +
+  labs(fill = NULL) + ylab(NULL) +
+  ofce_caption(source = "Epoch AI, « AI data centers », téléchargé le {aujourdhui}, CC BY 4.0",
+               note = "Les datacenters en Malaisie, proche de Singapour, ont pour client prinicipaux probablement des entreprises chinoise. DayOne Kempas par exemple fait (au moins) 70% de son CA avec TikTok (Bytedance).",
+               lecture = "Un carré = un équivalent Jean Zay 4 (≈ 1 800 éq. H100). Les bandes grises situent l'Europe entière (296 000 éq. H100, soit ≈ 160 carrés) et la France (53 000 éq. H100, tous sites confondus, soit ≈ 30 carrés — Epoch ne recense qu'une partie des sites français). Colossus 2 pèse à lui seul ≈ 810 carrés.")) |>
+  girafy(r = -1)
+```
+
+
+## Qu'est-ce qu'un GPU ? Le H100, unité de mesure
+
+::: {.columns}
+::: {.column width="48%"}
+
+**NVIDIA H100 SXM (2022)**, la référence comparée par Epoch AI :
+
+- **80 Go** de mémoire (HBM3)
+- **700 W** de puissance électrique
+- 33 TFLOP/s en FP64, **989 TFLOP/s** en calcul tenseur BF16
+- ~34 000 $ l'unité
+- 4 H100 par nœud DGX H100, 16 par armoire
+
+8 armoires = 128 GPU = 100 kW = 2 millions de cœurs CUDA ;
+Jean Zay 4 (Orsay) ≈ 16 fois cette photo, soit ≈ 1,5 MW.
+
+:::
+::: {.column width="48%"}
+
+![](www/datacenter.png){width="95%"}
+
+Sur la photo : 8 armoires DGX, 128 GPU.
+
+:::
+:::
+
+## De l'A100 au GB300
+
+```{r}
+##| label: tbl-gpu
+d$gpu |>
+  transmute(`GPU` = str_remove(str_remove(gpu, "NVIDIA "), " \\(.*\\)| SXM5 80GB| SXM4 80 GB"),
+            `Sortie` = format(sortie, "%Y"),
+            `Go` = fmt_val(memoire_go, digits = 0),
+            `BF16 (TFLOP/s)` = fmt_val(bf16_tflops, digits = 0),
+            `Prix ($)` = if_else(is.na(prix_usd), "—",
+                                 fmt_val(prix_usd, digits = 0))) |>
+  knitr::kable(format = "markdown")
+```
+
+Le H200, le B200, le GB300 font mieux ; l'A100 moins.
+Le H100 reste la base de comparaison : rien ne l'enterre,
+aucun concurrent n'est dominant sur tous les usages.
+
+## Jean Zay 4 : le « carré » français (IDRIS, Orsay) {.smaller}
+
+::: {.columns}
+::: {.column width="48%"}
+
+- **4e extension (juillet 2024, inaugurée en mai 2025)** : 1 456 H100
+  sur BullSequana XH3000 (Eviden) ; puissance crête **125,9 PFlop/s**,
+  la machine française la plus puissante
+- Machine complète : 1 456 H100, 416 A100, 1 832 V100,
+  ≈ **1 800 éq. H100** — le « carré » du graphique précédent
+- **Coût de l'extension : 40 M€** (France 2030, via GENCI), soit
+  l'équivalent de tout ce qui avait été investi sur la machine depuis 2019
+- **Consommation** : ≈ 1,4 à 2 MW (estimations ; 470 kW au repos) ;
+  facture d'électricité 2,5 à 4,5 M€ par an
+- Chaleur récupérée depuis fin 2023 pour chauffer le plateau de Saclay
+  (≈ 6 500 MWh par an, 1 500 logements neufs)
+
+:::
+::: {.column width="48%"}
+
+<video loop muted autoplay playsinline data-autoplay
+       src="www/jz4-loop.mp4" style="width:70%"></video>
+
+Extrait de la
+[vidéo « Jean Zay 4 »](https://lejournal.cnrs.fr/videos/jean-zay-4-supercalculateur-le-plus-puissant-de-france), © CNRS 2025, Julien Moro.
+
+```{r}
+#| echo: false
+if (file.exists("www/jeanzay.png")) {
+  knitr::asis_output('![](www/jeanzay.png){width="70%"}\n\nLe bâtiment de l\'IDRIS, Orsay.')
+}
+```
+
+:::
+:::
+
+::: {.callout-note appearance="minimal"}
+La consommation n'est pas publiée sur le site officiel de l'IDRIS :
+fourchettes d'après la presse et des présentations de l'IDRIS.
+Mise à l'échelle : Colossus 2 ≈ 810 Jean Zay 4 ; la France entière
+(53 000 éq. H100) ≈ 30 Jean Zay 4.
+:::
+
+## GLM 5.3 en équivalents H100
+
+```{r}
+##| label: tbl-glm
+tibble::tribble(
+  ~`GLM 5.3 (Zhipu/Z.ai, août 2026)`, ~`En équivalents H100`,
+  "Paramètres du modèle", "744 Md, dont 40 Md actifs (MoE)",
+  "Entraîner GLM-5 (base) : 6,84 × 10²⁴ FLOP, 28 500 Md de tokens — puces chinoises Huawei Ascend",
+  "≈ 200 000 jours-H100, soit ≈ 6 700 H100 pendant un mois",
+  "Charger le modèle (poids en FP8 : 744 Go)", "≥ 10 H100 (80 Go) ; 16 en pratique — deux nœuds DGX",
+  "Faire tourner le modèle : 989 TFLOP/s × 40 % ÷ (2 × 40 Md) par token", "≈ 5 000 tokens/s par H100",
+  "Servir des utilisateurs (30 tokens/s chacun)", "≈ 150 conversations simultanées par H100, ≈ 2 500 par réplique de 16"
+) |>
+  knitr::kable(format = "markdown", col.names = c("GLM 5.3 (Zhipu/Z.ai, août 2026)", "En équivalents H100"))
+```
+
+À ces rythmes, le plus grand centre américain (Colossus 2, 1,5 M éq. H100)
+pourrait servir en théorie ≈ 200 millions de conversations simultanées.
+
+::: {.callout-note  appearance="minimal"}
+**Hypothèses** : GPU à 40 % de leur calcul de pointe (MFU), 30 tokens/s par utilisateur,
+2 opérations par paramètre actif et par token généré.
+:::
+
+## Et Mistral ? Large 4 face à GLM 5.3 et à Anthropic {.smaller}
+
+```{r}
+##| label: tbl-mistral
+# coûts d'entraînement : comparateur de modèles (Excel du projet, feuille Comparateur)
+comp <- readxl::read_excel("Coût d'entraînement comparateur de modèles.xlsx",
+                           sheet = "Comparateur")
+val <- \(nom) unlist(comp[match(nom, comp[[1]]), -1], use.names = FALSE)
+cout <- as.numeric(val("Coût complet estimé, R&D incluse (M$)"))
+bas <- as.numeric(val("Fourchette basse (M$)"))
+haut <- as.numeric(val("Fourchette haute (M$)"))
+fr <- \(x) format(x, decimal.mark = ",", trim = TRUE)
+cout_m <- \(i) sprintf("≈ %s M$ (%s – %s)", fr(round(cout[i], 1)),
+                       fr(round(bas[i], 1)), fr(round(haut[i], 1)))
+# calcul d'entraînement en éq. H100 × mois ; 1 H100×h ≈ 1,42 × 10^18 FLOP
+# (calé sur la slide GLM : 6,84 × 10^24 FLOP ≈ 6 700 H100 pendant un mois)
+flop <- as.numeric(val("FLOP de pré-entraînement (×10^24)"))
+h100m <- flop * 1e24 / (1.42e18 * 720)
+fr0 <- \(x) format(round(x, -2), big.mark = " ", decimal.mark = ",", trim = TRUE)
+train_m <- \(i, s) sprintf("≈ %s (%s)", fr0(h100m[i]), s)
+tibble::tribble(
+  ~` `, ~`Mistral Large 4 (10/26)`, ~`GLM 5.3 (08/26)`, ~`Claude Opus 5.5 (09/26)`,
+  "Paramètres (totaux / actifs)", "1,05 T / 49 Md (MoE)", "744 Md / 40 Md (MoE)", "non publiés",
+  "Indice Artificial Analysis (v5.0.2)", "26", "32", "59",
+  "Poids du modèle", "ouverts", "ouverts", "fermés",
+  "Entraînement (éq. H100 × mois)", train_m(1, "est."), train_m(2, "annoncé"),
+    train_m(5, "est."),
+  "Coût complet estimé (R&D incluse)", cout_m(1), cout_m(2), cout_m(5),
+  "Inférence par H100", "≈ 4 000 tokens/s", "≈ 5 000 tokens/s", "poids fermés",
+  "Coût API (sortie, $/M)", "2,10", "0,55 (Flash)", "20"
+) |>
+  knitr::kable(format = "markdown")
+```
+
+À sa sortie, Artificial Analysis plaçait Large 4 devant tous les modèles
+ni américains ni chinois ; sur la version courante de l'indice, il reste
+derrière GLM 5.3 et les autres modèles chinois. Le coût complet de Large 4
+serait de l'ordre de **20 M\$** : 7 fois moins qu'Opus 5.5, 10 fois moins
+que GPT-6 Astra (200 M\$), mais **4 fois plus** que GLM 5.3. Côté API,
+Large 4 reste 4 fois plus cher que GLM 5.3 Flash, et les scores annoncés
+sont discutés : Terminal-Bench 4 à **41 % côté Mistral, 23 % dans les
+tests indépendants** (Vals).
+
+::: {.callout-note  appearance="minimal"}
+Coûts d'après un comparateur de modèles : FLOP = 6 × paramètres actifs ×
+tokens ; 2,5 PFLOP/s par Blackwell, MFU 30 %, 3 USD par heure-GPU,
+× 2 pour la R&D ; fourchettes avec facteur d'incertitude ; chiffres non
+audités. Indice Artificial Analysis : version courante v5.0.2, la même
+que le graphique suivant.
+:::
+
+## Large 4 dans le paysage mondial
+
+```{r}
+#| label: fig-aa
+#| fig-cap: ""
+#| fig-asp: 0.55
+# relevé manuel sur artificialanalysis.ai (indice v5.0.2), 12/12/2026
+aa <- tibble::tribble(
+  ~modele, ~organisation, ~pays, ~score, ~ouvert,
+  "Claude Fable 5.2", "Anthropic", "États-Unis", 65, FALSE,
+  "GPT-6.3 Astra", "OpenAI", "États-Unis", 64, FALSE,
+  "Gemini 4 Neon", "Google", "États-Unis", 62, FALSE,
+  "Gemini 4 Carbon", "Google", "États-Unis", 60, FALSE,
+  "Claude Opus 5.5", "Anthropic", "États-Unis", 59, FALSE,
+  "Claude Sonnet 5.5", "Anthropic", "États-Unis", 55, FALSE,
+  "Gemini 4 Hydrogen", "Google", "États-Unis", 54, FALSE,
+  "Kimi K3.1 Pro", "Moonshot", "Chine", 47, TRUE,
+  "MiniMax M4", "MiniMax", "Chine", 47, FALSE,
+  "GLM-5.4", "Zhipu", "Chine", 42, TRUE,
+  "Grok 4.7", "xAI", "États-Unis", 35, FALSE,
+  "DeepSeek V4.1 Flash", "DeepSeek", "Chine", 32, TRUE,
+  "GLM 5.3", "Zhipu", "Chine", 32, TRUE,
+  "Mistral Large 4", "Mistral", "Europe", 26, TRUE
+) |>
+  mutate(modele = if_else(ouvert, str_c(modele, " *"), modele),
+         modele = fct_reorder(modele, score),
+         infobulle = str_c("<b>", modele, "</b> (", organisation, ", ", pays,
+                           if_else(ouvert, ", poids ouverts", ", poids fermés"),
+                           ")<br>indice : ", score))
+
+(ggplot(aa) +
+  aes(score, modele, fill = pays, tooltip = infobulle, data_id = modele) +
+  geom_col_interactive(width = 0.65) +
+  geom_text(aes(label = score), hjust = -0.15, size = 2.5, show.legend = FALSE) +
+  theme_ofce(axis.text.y = element_marquee(vjust=0.5)) +
+  scale_fill_manual(values = c(`États-Unis` = ii[1], `Chine` = ii[2],
+                               `Europe` = "#7D0000"),
+                    breaks = c("États-Unis", "Chine", "Europe")) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.08))) +
+  xlab("Indice d'intelligence Artificial Analysis (v5.0.2, décembre 2026)") +
+  ylab(NULL) +
+  theme(legend.position = "bottom",
+        legend.direction = "horizontal") +
+  labs(fill = NULL) +
+  ofce_caption(source = "Artificial Analysis, indice v5.0.2, relevé le 12/12/2026",
+               note = "* : poids ouverts, meilleur réglage de chaque modèle (max/xhigh/high). L'indice est recalibré à chaque version : ces niveaux ne se comparent pas à ceux des versions antérieures.",
+               lecture = "Large 4 est le meilleur modèle européen, mais la frontière fermée américaine garde ≈ 25 à 39 points d'avance et les meilleurs modèles ouverts sont chinois.")) |>
+  girafy(r = -1)
+```
+
+## Intelligence contre coût par tâche
+
+```{r}
+#| label: fig-aa-cout
+#| fig-cap: ""
+#| fig-asp: 0.55
+# relevé artificialanalysis.ai (payload v5.0.2), 12/12/2026
+aa2 <- tibble::tribble(
+  ~modele, ~organisation, ~pays, ~indice, ~cout, ~ouvert,
+  "Claude Fable 5.2", "Anthropic", "États-Unis", 64.8, 26.5, FALSE,
+  "GPT-6.3 Astra", "OpenAI", "États-Unis", 64.0, 6.13, FALSE,
+  "Gemini 4 Neon", "Google", "États-Unis", 61.5, 6.44, FALSE,
+  "Gemini 4 Carbon", "Google", "États-Unis", 60.1, 7.76, FALSE,
+  "Claude Opus 5.5", "Anthropic", "États-Unis", 59.1, 10.0, FALSE,
+  "Claude Sonnet 5.5", "Anthropic", "États-Unis", 54.7, 10.0, FALSE,
+  "Gemini 4 Hydrogen", "Google", "États-Unis", 54.1, 3.16, FALSE,
+  "MiniMax M4", "MiniMax", "Chine", 46.7, 1.74, FALSE,
+  "Kimi K3.1 Pro", "Moonshot", "Chine", 46.6, 3.68, TRUE,
+  "GLM-5.4", "Zhipu", "Chine", 41.7, 5.08, TRUE,
+  "Grok 4.7", "xAI", "États-Unis", 35.4, 12.4, FALSE,
+  "DeepSeek V4.1 Flash", "DeepSeek", "Chine", 32.4, 0.60, TRUE,
+  "GLM 5.3", "Zhipu", "Chine", 31.6, 5.01, TRUE,
+  "Mistral Large 4", "Mistral", "Europe", 26.1, 2.06, TRUE,
+  "Qwen4 35B A3B", "Alibaba", "Chine", 24.7, 0.55, TRUE
+) |>
+  mutate(etiquette = if_else(modele == "Qwen4 35B A3B",
+                             str_c(modele, "\n(tourne en local)"), modele),
+         infobulle = str_c("<b>", modele, "</b> (", organisation, ", ", pays,
+                           if_else(ouvert, ", poids ouverts", ", poids fermés"),
+                           ")<br>indice : ", fmt_val(indice, digits = 1),
+                           " — coût par tâche : ", fmt_val(cout, digits = 2), " $"))
+
+# frontière qualité-prix parmi les modèles affichés
+pareto <- aa2 |>
+  arrange(desc(indice)) |>
+  mutate(cmin = cummin(cout)) |>
+  filter(cout == cmin) |>
+  select(indice, cmin)
+
+(ggplot(aa2) +
+  aes(indice, cout, colour = pays, shape = ouvert,
+      tooltip = infobulle, data_id = modele) +
+  geom_step(data = pareto, aes(x = indice, y = cmin), inherit.aes = FALSE,
+            linetype = 2, linewidth = 0.3, colour = "#B4B1B8") +
+  geom_point_interactive(size = 2.4, stroke = 0) +
+  ggrepel::geom_text_repel(aes(label = etiquette,
+                              fontface = if_else(modele == "Mistral Large 4",
+                                                  "bold", "plain")),
+                           size = 2.6, colour = "black",
+                           seed = 42, show.legend = FALSE) +
+  # axe log inversé (le moins cher en haut)
+  scale_y_continuous(
+    trans = scales::trans_new("revlog",
+                              transform = function(x) -log10(x),
+                              inverse = function(x) 10^(-x)),
+    breaks = c(0.5, 1, 3, 10, 30),
+    labels = c("0,5 $", "1 $", "3 $", "10 $", "30 $")) +
+  scale_colour_manual(values = c(`États-Unis` = ii[1], `Chine` = ii[2],
+                                 `Europe` = "#7D0000"),
+                      breaks = c("États-Unis", "Chine", "Europe")) +
+  scale_shape_manual(values = c(`TRUE` = 17, `FALSE` = 16),
+                     labels = c(`TRUE` = "poids ouverts", `FALSE` = "poids fermés")) +
+  theme_ofce() +
+  theme(
+    legend.position = c(1,1), 
+    legend.justification = c(1,1)) +
+  labs(fill = NULL, colour = NULL, shape = NULL) +
+  xlab("Indice d'intelligence Artificial Analysis (v5.0.2)") +
+  ylab("Coût par tâche ($) — échelle log") +
+  ofce_caption(source = "Artificial Analysis, indice v5.0.2, relevé le 12/12/2026",
+               note = "Coût moyen pondéré par tâche de l'indice, échelle logarithmique inversée (le moins cher en haut) ; meilleure variante de chaque modèle. Ligne pointillée : frontière qualité-prix parmi les modèles affichés. Le nuage ajoute au périmètre du graphique précédent un modèle local (Qwen4 35B A3B), dont le coût affiché est celui de son API — en exécution locale, il se limite à l'électricité.",
+               lecture = "À intelligence égale, les modèles chinois coûtent plusieurs fois moins cher : DeepSeek V4.1 Flash (0,60 USD par tâche) face à Claude Fable 5.2 (26 USD). GLM 5.3 revient à ≈ 5 USD par tâche ; Qwen4 35B A3B (3 Md de paramètres actifs) tient sur un GPU grand public — en local, le coût par tâche se réduit à l'électricité.")) |>
+  girafy(r = -1)
+```
+
+## La France aujourd'hui
+
+::: {.columns}
+::: {.column width="55%"}
+
+| Site | Opérateur | GPU |
+|---|---|---|
+| Jean Zay 4 (ext. 2024) | GENCI/CNRS-IDRIS | 1 456 H100, 416 A100, 1 832 V100 (≈ 1.8k éq.) |
+| Nabuchodonosor (2023) | Scaleway (Iliad) | ≈ 1k H100 |
+| Sesterce, phase 2 | Sesterce | ≈ 41k H100, 6.1k H200 |
+| EXA1-HE | CEA | ≈ 4.6k GH200 |
+| Bruyères-le-Châtel | Mistral AI | ≈ 35k (105k en FP4) éq. H100 (B300, 44 MW) |
+
+Parcs publics et clouds (OVHcloud, AWS, Azure…) non chiffrés en plus.
+
+:::
+::: {.column width="43%"}
+
+**≈ 53 000 équivalents H100** en France, tous sites confondus, soit :
+
+- **0,4 %** du parc américain
+- **3,6 %** du plus grand centre américain
+- **29 %** d'un centre moyen américain
+
+:::
+:::
+
+## Campus IA : le projet de Fouju (Seine-et-Marne)
+
+::: {.columns}
+::: {.column width="55%"}
+
+- **Porteurs** : MGX (fonds émirati), Bpifrance, Mistral AI, Nvidia
+- **Coût estimé** : 30 à 50 Md€, majoritairement financés par MGX
+- **Puissance** : jusqu'à **1,4 GW**, dont 700 MW déjà sécurisés auprès de RTE
+- **Surface** : ~90 ha, plus de 10 bâtiments de data centers
+- **Calendrier** : première mise en service en **2028**, seconde en 2029
+- Refroidissement annoncé sans eau douce (affirmation du porteur)
+- Opposition locale organisée, recours en préparation
+
+:::
+::: {.column width="43%"}
+
+![](www/carte-fouju-sat.png){width="94%"}
+
+Fond © Esri, Maxar ; emprise OpenStreetMap (≈ 78 ha).
+
+1,4 GW, c'est ≈ **la puissance d'un réacteur nucléaire**,
+**45 fois** la capacité IA installée en France (31 MW).
+Garni comme les grands centres américains actuels
+(≈ 1,1 M éq. H100 par GW), il vaudrait **≈ 850 éq. JZ4** —
+un Colossus 2 français.
+
+:::
+:::
+
+## Sesterce : 1,5 GW annoncés d'ici 2030
+
+::: {.columns}
+::: {.column width="55%"}
+
+| Site | Horizon | Puissance | GPU |
+|---|---|---|---|
+| Valence (Rovaltain) | fin 2026 | ≈ 100 MW (est.) | 40 000 |
+| Grand Est, 2 sites | 2028 | 600 MW | 500 000 |
+| Grand Est | 2030 | 1 200 MW | > 1 million |
+| Sud de la France | 2030 | 250 MW | 200 000 |
+| Bosquel (Somme) | annoncé | 1 000 MW | — |
+
+Plan annoncé en février 2025 : **52 Md€**, **1,5 GW** et
+**1,2 million de GPU** en France à 2030, 5 000 emplois ;
+Bosquel (1 GW, avec SoftBank selon la presse) s'ajouterait.
+
+:::
+::: {.column width="43%"}
+
+À 1,5 GW, le plan ≈ **le projet de Fouju** (1,4 GW),
+soit ≈ **900 éq. JZ4** — au-delà de Colossus 2 en
+puissance électrique (1 246 MW).
+
+Mais les annonces ne se tiennent pas : ≈ 1 million de GB200
+réclamerait 2 à 3 GW (1,7 à 2,7 kW par superchip), davantage
+que les 1,2 GW du Grand Est. Epoch AI relève le même décalage.
+
+Et seul Valence (450 M€) est engagé ; le reste dépend du
+raccordement RTE et du financement.
+
+:::
+:::
+
+## Le Shift Project : la question de l'électricité {.smaller}
+
+::: {.columns}
+::: {.column width="58%"}
+
+```{r}
+#| label: fig-shift
+#| fig-cap: "Consommation électrique des data centers en France : trois scénarios du Shift Project"
+#| fig-asp: 0.8
+shift <- tribble(
+  ~scenario, ~annee, ~twh,
+  "Cible SNBC 3", 2035, 26,
+  "Tendanciel bas", 2035, 43,
+  "Tendanciel haut", 2035, 76,
+  "Cible SNBC 3", 2050, 40,
+  "Tendanciel bas", 2050, 69,
+  "Tendanciel haut", 2050, 117
+) |>
+  mutate(scenario = factor(scenario, levels = c("Cible SNBC 3", "Tendanciel bas", "Tendanciel haut")),
+         libelle = recode(scenario,
+           "Cible SNBC 3" = "Cible",
+           "Tendanciel bas" = "Tend. bas",
+           "Tendanciel haut" = "Tend. haut"),
+         infobulle = str_c("<b>", scenario, "</b> (", annee, ")<br>",
+                           fmt_val(twh), " TWh"))
+
+(ggplot(shift) +
+  aes(x = libelle, y = twh, fill = scenario, tooltip = infobulle, data_id = scenario) +
+  geom_col_interactive(width = 0.6, show.legend = FALSE) +
+  geom_text(aes(label = as.character(twh)), vjust = -0.5, size = 2.8, show.legend = FALSE) +
+  facet_wrap(~annee) +
+  theme_ofce() +
+  scale_fill_manual(values = unname(ife_palette_seq(3))) +
+  scale_y_continuous(labels = ~ str_c(.x, " TWh"), expand = expansion(mult = c(0.05, 0.08))) +
+  xlab(NULL) + ylab(NULL) +
+  ofce_caption(source = "The Shift Project, « IA, données, calcul » (octobre 2025) et « Déploiement actuel et à venir des centres de données en France » (novembre 2026)",
+               note = "Scénarios différenciés par le taux de concrétisation des réservations RTE (cible : 15 %, tendanciel bas : 30 %, haut : 60 %).",
+               lecture = "En 2035, de 4,7 % (cible) à 13,6 % (tendanciel haut) de la consommation électrique française (≈ 450 TWh aujourd'hui), contre ≈ 2 %.")) |>
+  girafy(r = -1)
+```
+
+:::
+::: {.column width="40%"}
+
+Réservations de puissance auprès de RTE :
+**5 GW fin 2024 → 21 GW en octobre 2026**,
+32 GW attendus cumulés en 2030.
+
+Le rapport d'octobre 2025 chiffrait déjà la tension : tenir les objectifs
+climatiques exigerait de limiter le secteur à **9,3 TWh dès 2030**
+(contre 23 TWh dans le tendanciel), sinon **+67 % d'émissions**
+en 2030 au lieu de −30 %.
+
+En cas d'électrification forte et de renouvelables limités,
+le déficit électrique atteindrait **≈ 8 TWh en 2035** :
+l'arbitrage se fera contre les autres usages.
+
+:::
+:::
+
+## Et demain ? Le pipeline français
+
+- **Bruyères-le-Châtel (Mistral/Eclairion)** : phase 1 de 44 MW et 13 800 GB300,
+  830 M$ de dette levés en mars 2026 ; cible de 1,4 GW avant 2030
+- **Fluidstack** : protocole d'accord pour 1 GW, ≈ 500 000 GB200
+- **Sesterce** : plan de 1,5 GW à 2030, détaillé plus haut
+- **Sommet IA de février 2025** : 109 Md€ annoncés (MGX 30–50, Brookfield 20,
+  Bpifrance 10, Microsoft 4, Iliad-Orange-Thales 3, AWS 1,2)
+- **RTE** : 21 GW de réservations de puissance en octobre 2026 (contre 5 GW fin 2024)
+- Côté public : exascale européen « Alice Recoque » (GENCI/CEA, puces AMD),
+  candidature française aux « AI gigafactories » de l'UE
+
+Ces annonces (surtout Fluidstack et Sesterce) restent des intentions,
+conditionnées au raccordement électrique et au financement.
+
+## Sources {.smaller}
+
+
+<br>
+
+- Epoch AI — [AI data centers](https://epoch.ai/data/ai-data-centers),
+  [Machine learning hardware](https://epoch.ai/data/machine-learning-hardware),
+  [AI models](https://epoch.ai/data/ai-models), CC BY 4.0, téléchargés le 12/12/2026
+- Flopper — AI GPU datacenters in France ; Top500 ; DCD — Jean Zay H100 ;
+  [IDRIS](https://www.idris.fr/docs/jean-zay/jean-zay/jean-zay-presentation/)
+  (Jean Zay, 125,9 PFlop/s) ; [GENCI/CNRS](https://www.genci.fr/en/news/genci-and-cnrs-choose-eviden-make-jean-zay-supercomputer-one-most-powerful-france)
+  (extension Eviden, 40 M€, France 2030) ; Usine Nouvelle (1,4 MW) ;
+  [Wikipédia](https://fr.wikipedia.org/wiki/Jean_Zay_(supercalculateur)) (chaleur récupérée) ;
+  [vidéo « Jean Zay 4 »](https://lejournal.cnrs.fr/videos/jean-zay-4-supercalculateur-le-plus-puissant-de-france)
+  (CNRS Le Journal, CNRS Images 2025, réal. Julien Moro — extrait 0:38–0:49 en boucle)
+- [Campus IA de Fouju : carte des méga-projets IA (TechPi)](https://techpi.fr/carte-data-centers-france-projets-ia/) ;
+  [concertation publique (La Fibre)](https://lafibre.info/datacenter/datacenter-de-1400-mw-pour-lintelligence-artificielle/) ;
+  [France 3 Paris Île-de-France](https://france3-regions.franceinfo.fr/paris-ile-de-france/c-est-10-a-15-fois-plus-gros-qu-un-data-center-classique-la-contestation-s-organise-contre-un-gigantesque-projet-de-centre-de-donnees-pour-l-ia-3407471.html) ;
+  [Basta !](https://basta.media/hors-norme-gigantesque-projet-campus-IA-relance-lutte-contre-data-centers)
+- [The Shift Project — « Déploiement actuel et à venir des centres de données en France » (novembre 2026)](https://theshiftproject.org/) ;
+  [lecture des scénarios (Pilotable.fr)](https://pilotable.fr/centres-donnees-scenarios-shift-project/) ;
+  [Tecsol Quotidien](https://tecsol-quotidien.fr/data-centers-leur-consommation-electrique-pourrait-atteindre-celle-de-toute-lindustrie-francaise-en-2050/)
+- Tech-insider (109 Md€, Mistral 830 M$) ; SDxCentral (Fluidstack) ; Interface (AI gigafactories) ;
+  DCmag et Le Journal des Entreprises (plan Sesterce) ; DCPulse (Bosquel)
+- [Artificial Analysis](https://artificialanalysis.ai/articles/mistral-large-4-france-ai)
+  (indice d'intelligence, Mistral Large 4) ; [Fortune](https://fortune.com/2026/10/29/mistral-releases-new-model-large-4-and-claims-top-open-model-for-agentic-coding-and-cyber-defense/)
+  (Large 4 en poids ouverts) ; [docs Mistral](https://docs.mistral.ai/inference/pricing) (tarifs API) ;
+  [kingy.ai — tests Vals](https://kingy.ai/blog/mistral-large-4-specs-benchmarks-pricing/) (Terminal-Bench indépendant) ;
+  comparateur de modèles (fichier Excel du projet, feuilles Comparateur et Sources) pour les coûts d'entraînement
+- Code et données : github.com/xtimbeau/ia
+
+<br>
+
+::: {.callout-note appearance="minimal"}
+**Réalisation assistée par IA** : moteur **GLM 5.3 Flash** (Zhipu) — 604 requêtes,
+  **54 millions de tokens** (98 % lus en cache) et **2,09 $ au tarif API**
+  (0,55 \$/M en sortie, 0,033 \$/M en lecture de cache, 0,15 \$/M en écriture),
+  soit **≈ 3 h d'un H100** (≈ 5 000 tokens/s, cf. plus haut) ; auxquels
+  s'ajoutent 503 requêtes à Claude Haiku 5.5 (3,4 M tokens, 0,15 \$) pour
+  l'exploration, soit 2,24 \$ au total.
+:::
