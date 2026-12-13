@@ -2,6 +2,7 @@
 title: "L'IA, un défi pour l'Europe"
 subtitle: "GPU, centres de données, capital — où en est la France ?"
 author: "Xavier Timbeau"
+author-footer: "[xtimbeau.github.io/ia](https://xtimbeau.github.io/ia)"
 date: 2026-12-14
 format:
   pres-revealjs:
@@ -9,6 +10,8 @@ format:
 execute:
   echo: false
   warning: false
+resources: 
+  - www/
 ---
 
 ```{r setup}
@@ -338,8 +341,7 @@ sont discutés : Terminal-Bench 4 à **41 % côté Mistral, 23 % dans les
 tests indépendants** (Vals).
 
 ::: {.callout-note  appearance="minimal"}
-Coûts d'après un comparateur de modèles : FLOP = 6 × paramètres actifs ×
-tokens ; 2,5 PFLOP/s par Blackwell, MFU 30 %, 3 USD par heure-GPU,
+Coûts d'après le comparateur de modèles sur github.com/xtimbeau/ia : FLOP = 6 × paramètres actifs × tokens ; 2,5 PFLOP/s par Blackwell, MFU 30 %, 3 USD par heure-GPU,
 × 2 pour la R&D ; fourchettes avec facteur d'incertitude ; chiffres non
 audités. Indice Artificial Analysis : version courante v5.0.2, la même
 que le graphique suivant.
