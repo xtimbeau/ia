@@ -514,7 +514,7 @@ pareto <- aa2 |>
   girafy(r = -1)
 ```
 
-## Et en mathématiques ? Le prix d'une découverte {.smaller}
+## Et en mathématiques ? Le prix d'une découverte
 
 ```{r}
 #| label: fig-maths
