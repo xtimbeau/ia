@@ -47,7 +47,7 @@ américains — compte **cinq fois plus** de GPU que l'Europe entière.
 :::
 :::
 
-## Capacité, électricité et capital des grands centres de données IA
+## Capacité, puissance et capital des grands centres IA
 
 ```{r}
 #| label: fig-ecart
@@ -58,7 +58,7 @@ cc <- ofce::ife_palette_focus()
 metriques <- d$regions |>
   transmute(region,
             `Éq. H100 (millions)` = h100eq / 1e6,
-            `Électricité (GW)` = mw / 1000,
+            `Puissance (GW)` = mw / 1000,
             `Capital (Mds $)` = capex) |>
   pivot_longer(-region, names_to = "metrique", values_to = "valeur") |>
   mutate(region = factor(region, levels = c("États-Unis", "Asie du Sud-Est",
@@ -128,12 +128,13 @@ waf <- bind_rows(
   top10 |>
     arrange(desc(eq_jz4)) |>
     mutate(n = round(eq_jz4)),
-  tibble(nom = c("Europe entière", "France entière"),
+  tibble(nom = "Europe entière",
          pays = "Repère",
          proprietaire = NA_character_,
-         # Europe : total Epoch ; France : total du tableau « la France aujourd'hui »
-         # (Epoch ne recense qu'une partie des sites français)
-         n = round(c(europe_total, 53000) / jz4),
+         # Europe : total Epoch. La France (53 000 éq. H100, tableau « la France
+         # aujourd'hui ») est dessinée en bleu roi au début de la bande : Epoch
+         # ne recense qu'une partie des sites français.
+         n = round(europe_total / jz4),
          eq_jz4 = n)) |>
   mutate(rangees = ceiling(n / W),
          cum = lag(cumsum(rangees), default = 0),
@@ -143,34 +144,70 @@ waf <- bind_rows(
                                    str_c(" (", proprietaire, ", ", pays, ")")),
                            "<br>", fmt_val(n), " éq. JZ4"))
 total_rangees <- sum(waf$rangees)
+n_france <- round(53000 / jz4)
 
 carres <- waf |>
   tidyr::uncount(n) |>
   group_by(bande) |>
   mutate(k = row_number() - 1) |>
   ungroup() |>
-  mutate(x = k %% W + 0.5,
+  mutate(en_france = nom == "Europe entière" & k < n_france,
+         pays = if_else(en_france, "France", pays),
+         infobulle = if_else(en_france,
+                             str_c("<b>France entière</b><br>tous sites confondus<br>≈ ",
+                                   n_france, " éq. JZ4"),
+                             infobulle),
+         x = k %% W + 0.5,
          y = total_rangees - cum - (bande - 1) * 0.8 - k %/% W - 0.5)
 
 centre_y <- waf |>
   mutate(cy = total_rangees - cum - (rangees - 1) / 2 - 0.5 - (bande - 1) * 0.8)
 
+# blocs blancs : logo du propriétaire + nom (www/logos/), avec une marge
+# de lisibilité autour du texte
+logo <- c(SpaceXAI = "xai", Oracle = "oracle", Amazon = "amazon",
+          Meta = "meta", Microsoft = "microsoft", Google = "google",
+          ByteDance = "bytedance")
+etiq <- centre_y |>
+  filter(!is.na(proprietaire)) |>
+  mutate(label = str_c("![logo](www/logos/", logo[proprietaire], ".png) ",
+                       proprietaire),
+         box_x = 0.3 + 10.5 / 2)
+
+label_style <- modify_style(
+  marquee::classic_style(8, "Arimo", margin = trbl(0)),
+  "body",
+  padding = skip_inherit(trbl(1)),
+  # liseré blanc translucide : effet verre dépoli
+  border = "#FFFFFFFF",
+  border_width = skip_inherit(trbl(0)),
+  border_radius = 2.5
+)
+
 (ggplot(carres) +
   aes(x = x, y = y, fill = pays, tooltip = infobulle) +
-  geom_tile_interactive(width = 0.92, height = 0.8) +
+  geom_tile_interactive(width = 0.9, height = 0.9) +
+  # geom_tile_interactive(data = etiq,
+  #                       aes(x = box_x, y = cy, tooltip = infobulle),
+  #                       width = 10.5, height = 1.7,
+  #                       fill = "white", color = "grey75",
+  #                       inherit.aes = FALSE) +
   geom_marquee(
-    data = filter(centre_y, !is.na(proprietaire)),
-    aes(x = 0.8, y = cy, label = proprietaire),
-    fill = "white", color = "black",
-    hjust = 0, size = 8, size.unit = "pt", inherit.aes = FALSE) +
+    data = etiq,
+    aes(x = 0.8, y = cy, label = label),
+    fill = "#FFFFFFD0", alpha = 1, color = "black",
+    style = label_style,
+    hjust = 0, size = 5, size.unit = "pt", inherit.aes = FALSE) +
   scale_y_continuous(breaks = centre_y$cy, labels = centre_y$nom,
                      expand = expansion(mult = c(0, 0))) +
   scale_x_continuous(breaks = NULL, expand = expansion(mult = c(0, 0))) +
-  scale_fill_manual(values = c(`États-Unis` = ii[1], `Malaisie` = ii[2],
-                               `Repère` = "#B4B1B8"),
-                    breaks = c("États-Unis", "Malaisie")) +
+  scale_fill_manual(values = c(`États-Unis` = "orange2", `Malaisie` = "purple",
+                               `France` = "#2447D6", `Repère` = "lightblue"),
+                    breaks = c("États-Unis", "Malaisie", "France")) +
   theme_ofce() +
   theme(
+    legend.key.width = unit(9, "pt"),
+    legend.text = element_marquee(size = rel(.5)),
     legend.position = "bottom",
     legend.direction = "horizontal",
     axis.text.y = element_marquee(vjust=0.5, size = rel(0.6)),
@@ -178,10 +215,11 @@ centre_y <- waf |>
     axis.ticks.x = element_blank(),
     axis.title.x = element_blank(), axis.line.x = element_blank(),
     panel.grid = element_blank()) +
+  coord_fixed() +
   labs(fill = NULL) + ylab(NULL) +
   ofce_caption(source = "Epoch AI, « AI data centers », téléchargé le {aujourdhui}, CC BY 4.0",
                note = "Les datacenters en Malaisie, proche de Singapour, ont pour client prinicipaux probablement des entreprises chinoise. DayOne Kempas par exemple fait (au moins) 70% de son CA avec TikTok (Bytedance).",
-               lecture = "Un carré = un équivalent Jean Zay 4 (≈ 1 800 éq. H100). Les bandes grises situent l'Europe entière (296 000 éq. H100, soit ≈ 160 carrés) et la France (53 000 éq. H100, tous sites confondus, soit ≈ 30 carrés — Epoch ne recense qu'une partie des sites français). Colossus 2 pèse à lui seul ≈ 810 carrés.")) |>
+               lecture = "Un carré = un équivalent Jean Zay 4 (≈ 1 800 éq. H100). Dans la bande Europe entière (296 000 éq. H100, soit ≈ 160 carrés), les carrés bleu roi représentent la France (53 000 éq. H100, tous sites confondus, soit ≈ 29 carrés — Epoch ne recense qu'une partie des sites français). Colossus 2 pèse à lui seul ≈ 810 carrés.")) |>
   girafy(r = -1)
 ```
 
@@ -382,14 +420,16 @@ aa <- tibble::tribble(
   geom_col_interactive(width = 0.65) +
   geom_text(aes(label = score), hjust = -0.15, size = 2.5, show.legend = FALSE) +
   theme_ofce(axis.text.y = element_marquee(vjust=0.5)) +
-  scale_fill_manual(values = c(`États-Unis` = ii[1], `Chine` = ii[2],
-                               `Europe` = "#7D0000"),
+  scale_fill_manual(values = c(`États-Unis` = "orange2", `Chine` = "purple3",
+                               `Europe` = "#2447D6"),
                     breaks = c("États-Unis", "Chine", "Europe")) +
   scale_x_continuous(expand = expansion(mult = c(0, 0.08))) +
   xlab("Indice d'intelligence Artificial Analysis (v5.0.2, décembre 2026)") +
   ylab(NULL) +
-  theme(legend.position = "bottom",
-        legend.direction = "horizontal") +
+  theme(legend.key.width = unit(9, "pt"),
+    legend.text = element_marquee(size = rel(.5)),
+    legend.position = "bottom",
+    legend.direction = "horizontal") +
   labs(fill = NULL) +
   ofce_caption(source = "Artificial Analysis, indice v5.0.2, relevé le 12/12/2026",
                note = "* : poids ouverts, meilleur réglage de chaque modèle (max/xhigh/high). L'indice est recalibré à chaque version : ces niveaux ne se comparent pas à ceux des versions antérieures.",
@@ -440,13 +480,15 @@ pareto <- aa2 |>
   aes(indice, cout, colour = pays, shape = ouvert,
       tooltip = infobulle, data_id = modele) +
   geom_step(data = pareto, aes(x = indice, y = cmin), inherit.aes = FALSE,
-            linetype = 2, linewidth = 0.3, colour = "#B4B1B8") +
-  geom_point_interactive(size = 2.4, stroke = 0) +
-  ggrepel::geom_text_repel(aes(label = etiquette,
-                              fontface = if_else(modele == "Mistral Large 4",
-                                                  "bold", "plain")),
-                           size = 2.6, colour = "black",
-                           seed = 42, show.legend = FALSE) +
+            linetype = "11", linewidth = 1, colour = "#B4B1B8") +
+  geom_point_interactive(size = 4, stroke = 0) +
+    ggrepel::geom_text_repel(
+      aes(label = etiquette,
+          fontface = if_else(modele == "Mistral Large 4",
+                             "bold", "plain")),
+      size = 3, colour = "black", hjust = 0.5,
+      nudge_y = -0.05,
+      seed = 42, show.legend = FALSE) +
   # axe log inversé (le moins cher en haut)
   scale_y_continuous(
     trans = scales::trans_new("revlog",
@@ -454,8 +496,8 @@ pareto <- aa2 |>
                               inverse = function(x) 10^(-x)),
     breaks = c(0.5, 1, 3, 10, 30),
     labels = c("0,5 $", "1 $", "3 $", "10 $", "30 $")) +
-  scale_colour_manual(values = c(`États-Unis` = ii[1], `Chine` = ii[2],
-                                 `Europe` = "#7D0000"),
+  scale_colour_manual(values = c(`États-Unis` = "orange2", `Chine` = "purple3",
+                                 `Europe` = "#2447D6"),
                       breaks = c("États-Unis", "Chine", "Europe")) +
   scale_shape_manual(values = c(`TRUE` = 17, `FALSE` = 16),
                      labels = c(`TRUE` = "poids ouverts", `FALSE` = "poids fermés")) +
@@ -471,6 +513,109 @@ pareto <- aa2 |>
                lecture = "À intelligence égale, les modèles chinois coûtent plusieurs fois moins cher : DeepSeek V4.1 Flash (0,60 USD par tâche) face à Claude Fable 5.2 (26 USD). GLM 5.3 revient à ≈ 5 USD par tâche ; Qwen4 35B A3B (3 Md de paramètres actifs) tient sur un GPU grand public — en local, le coût par tâche se réduit à l'électricité.")) |>
   girafy(r = -1)
 ```
+
+## Et en mathématiques ? Le prix d'une découverte {.smaller}
+
+```{r}
+#| label: fig-maths
+#| fig-cap: ""
+#| fig-asp: 0.55
+# coûts de calcul des résultats mathématiques récents
+# (Excel du projet, feuille Résultats IA ; skip = 12 lignes d'en-tête)
+maths <- readxl::read_excel("Coût d'entraînement comparateur de modèles.xlsx",
+                            sheet = "Résultats IA", skip = 12)
+# « 6 000 – 10 000 » → c(6000, 10000) ; « n.d. » et textes → NA
+pr <- \(s) {
+  s <- str_replace_all(s, "\\s", "")
+  if (!str_detect(s, "[0-9]")) return(c(NA_real_, NA_real_))
+  if (str_detect(s, "–")) return(as.numeric(str_split_1(s, "–")))
+  rep(as.numeric(s), 2)
+}
+mm <- maths |>
+  transmute(
+    resultat = Résultat,
+    lab = str_remove(`Lab / modèle`, " \\(.*\\)"),
+    date = Date,
+    api = as.numeric(`Coût au prix API (k$)`),
+    rep = map(`Coût rapporté (k$)`, pr),
+    rep_bas = map_dbl(rep, 1), rep_haut = map_dbl(rep, 2)) |>
+  mutate(
+    etiquette = case_when(
+      str_detect(resultat, "Navier") ~ "Navier–Stokes, 10 000 agents",
+      str_detect(resultat, "Millennium") ~ "Semaine « Millennium »",
+      str_detect(resultat, "Euler") ~ "Euler 3D, disproof",
+      str_detect(resultat, "Dix problèmes") ~ "Dix problèmes ouverts (Astra)",
+      str_detect(resultat, "droite critique") ~ "Zéros de ζ, 41,6 → 67,2 %",
+      str_detect(resultat, "ETH") ~ "ETH / SETH",
+      str_detect(resultat, "formalisation Lean") ~ "Riemann, formalisation Lean",
+      str_detect(resultat, "AlphaProof") ~ "AlphaProof, 9 Erdős sur 353",
+      TRUE ~ "Problème ouvert « moyen »"),
+    cmax = pmax(api, rep_haut, na.rm = TRUE),
+    infobulle = str_c("<b>", etiquette, "</b><br>", date, " — ", lab))
+
+# double échelle : 1 jour de Jean Zay 4 (≈ 1 800 éq. H100) au tarif API,
+# soit 1 800 × 24 h × 3 $ × 5 (surcoût API) ≈ 648 k$
+jz4jour <- 1800 * 24 * 3 * 5 / 1000
+# formatage élément par élément (format() choisit un format commun sur un
+# vecteur : notation scientifique et zéros de remplissage indésirables)
+fr <- \(x) vapply(x, \(v) format(v, decimal.mark = ",", big.mark = " ",
+                                 trim = TRUE, scientific = FALSE), character(1))
+jz4_txt <- function(v) {
+  j <- v / jz4jour
+  dplyr::case_when(
+    j >= 20    ~ sprintf("≈ %s jours-JZ4 (≈ 1 mois)", fr(round(j))),
+    j >= 1     ~ sprintf("≈ %s jours-JZ4", fr(round(j))),
+    j >= 1/24  ~ sprintf("≈ %s h-JZ4", fr(signif(j * 24, 2))),
+    j >= 1/1440 ~ sprintf("≈ %s min-JZ4", fr(signif(j * 1440, 2))),
+    TRUE       ~ sprintf("≈ %s s-JZ4", fr(round(j * 86400))))
+}
+
+mm_long <- bind_rows(
+  mm |> transmute(etiquette, cmax, infobulle,
+                  serie = "estimation (au tarif API)", bas = api, haut = api),
+  mm |> transmute(etiquette, cmax, infobulle,
+                  serie = "coût rapporté (labo, presse)",
+                  bas = rep_bas, haut = rep_haut)
+) |> filter(!is.na(bas)) |>
+  mutate(etiquette = fct_reorder(etiquette, cmax),
+         jz4 = jz4_txt((bas + haut) / 2),
+         infobulle = str_c(infobulle, "<br>", serie, " : ", fr(bas),
+                           if_else(haut > bas, str_c(" – ", fr(haut)), ""),
+                           " k$ — ", jz4))
+
+(ggplot(mm_long) +
+  aes(x = log10(bas), xmin = log10(bas), xmax = log10(haut), y = etiquette,
+      colour = serie, tooltip = infobulle, data_id = etiquette) +
+  geom_pointrange_interactive(linewidth = 0.5, size = 0.4) +
+  scale_x_continuous(
+    breaks = log10(c(0.1, 1, 10, 100, 1000, 10000)),
+    labels = c("100 $", "1 k$", "10 k$", "100 k$", "1 M$", "10 M$"),
+    expand = expansion(mult = c(0.04, 0.06)),
+    sec.axis = sec_axis(~ .x - log10(jz4jour),
+                        breaks = log10(c(1/1440, 1/24, 1, 10, 30.44)),
+                        labels = c("1 min", "1 h", "1 jour", "10 jours", "1 mois"),
+                        name = "En temps de Jean Zay 4")) +
+  scale_colour_manual(values = c(`estimation (au tarif API)` = ii[1],
+                                 `coût rapporté (labo, presse)` = ii[2])) +
+  theme_ofce(
+    axis.text.y = element_marquee(vjust = 0.5)) +
+  theme(
+    axis.title.y = element_blank(),
+    axis.line.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    panel.grid.major.y = element_blank(),
+    axis.text.y = element_marquee(width = grid::unit(5, "cm"), margin = margin()),
+    legend.position = "bottom", legend.direction = "horizontal") +
+  labs(colour = NULL) +
+  xlab("Coût du calcul ($) — échelle logarithmique") +
+  ylab(NULL) +
+  ofce_caption(
+    source = "Comparateur de modèles (feuille « Résultats IA »), github.com/xtimbeau/ia ; coûts rapportés : NPR, VentureBeat, DataCamp, LessWrong, Neowin, The Decoder",
+    note = "Reconstitution à partir des tokens de sortie, pas une mesure : 300 Md de paramètres actifs (hypothèse), 2 FLOP par paramètre et par token, × 2,7 tokens traités par token de sortie, MFU 10 %, 3 USD par heure-GPU, × 5 pour le prix API. AlphaProof : quelques centaines de dollars par problème, hors tri des 353 problèmes. Échelle du haut : les coûts affichés sont des prix API ; un jour de Jean Zay 4 (≈ 1 800 éq. H100) vaut ≈ 0,65 MUSD à ce tarif, d'où la conversion en jours de Jean Zay 4.",
+    lecture = "La semaine « Millennium » d'OpenAI tient dans un mois de Jean Zay 4, le run Navier–Stokes dans deux semaines, un problème ouvert « moyen » en une quinzaine de secondes : cinq ordres de grandeur entre les deux.")) |>
+  girafy(r = -1)
+```
+
 
 ## La France aujourd'hui
 
@@ -639,6 +784,28 @@ conditionnées au raccordement électrique et au financement.
 
 ## Sources {.smaller}
 
+```{r}
+#| label: usage-assistant
+#| include: false
+# Statistiques d'usage de Posit Assistant pour la réalisation du deck,
+# recalculées à chaque rendu par pa-usage.R. Identifiant de la conversation
+# à l'origine du deck (le remplacer si la réalisation reprend ailleurs) ;
+# en cas d'indisponibilité, repli sur le dernier CSV enregistré.
+conv_deck <- "a5f4832a-00b5-4b45-81c7-ccee0538b8ed"
+u <- tryCatch({
+  e <- new.env()
+  sys.source("pa-usage.R", envir = e)
+  e$pa_usage(conv_deck)
+}, error = function(e) NULL)
+if (is.null(u)) u <- read.csv("token-usage-conversation-totals.csv")
+g <- subset(u, model_id == "zai-org/GLM-5.3-Flash" & request_count > 0)[1, ]
+h <- subset(u, model_id == "claude-haiku-5-5" & request_count > 0)[1, ]
+fr <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",",
+                                 big.mark = " ")
+# équivalence calcul : ≈ 5 000 tokens/s par H100 (cf. diapo « Qu'est-ce qu'un GPU ? »)
+h100_h <- g$total_tokens / 5000 / 3600
+```
+
 
 <br>
 
@@ -665,16 +832,22 @@ conditionnées au raccordement électrique et au financement.
   (indice d'intelligence, Mistral Large 4) ; [Fortune](https://fortune.com/2026/10/29/mistral-releases-new-model-large-4-and-claims-top-open-model-for-agentic-coding-and-cyber-defense/)
   (Large 4 en poids ouverts) ; [docs Mistral](https://docs.mistral.ai/inference/pricing) (tarifs API) ;
   [kingy.ai — tests Vals](https://kingy.ai/blog/mistral-large-4-specs-benchmarks-pricing/) (Terminal-Bench indépendant) ;
-  comparateur de modèles (fichier Excel du projet, feuilles Comparateur et Sources) pour les coûts d'entraînement
+  comparateur de modèles (fichier Excel du projet, feuilles Comparateur,
+  Résultats IA et Sources) pour les coûts d'entraînement et les coûts de
+  calcul des résultats mathématiques récents (NPR, VentureBeat, DataCamp,
+  LessWrong, Neowin, The Decoder)
 - Code et données : github.com/xtimbeau/ia
 
 <br>
 
 ::: {.callout-note appearance="minimal"}
-**Réalisation assistée par IA** : moteur **GLM 5.3 Flash** (Zhipu) — 604 requêtes,
-  **54 millions de tokens** (98 % lus en cache) et **2,09 $ au tarif API**
-  (0,55 \$/M en sortie, 0,033 \$/M en lecture de cache, 0,15 \$/M en écriture),
-  soit **≈ 3 h d'un H100** (≈ 5 000 tokens/s, cf. plus haut) ; auxquels
-  s'ajoutent 503 requêtes à Claude Haiku 5.5 (3,4 M tokens, 0,15 \$) pour
-  l'exploration, soit 2,24 \$ au total.
+**Réalisation assistée par IA** : moteur **GLM 5.3 Flash** (Zhipu) —
+  `r fr(g$request_count, 0)` requêtes, **`r fr(g$total_tokens / 1e6, 0)` millions
+  de tokens** (`r fr(100 * g$cache_read_tokens / g$total_tokens, 0)` % lus en cache)
+  et **`r fr(g$total_cost_usd)` \$ au tarif API** (0,55 \$/M en sortie,
+  0,033 \$/M en lecture de cache, 0,165 \$/M en écriture), soit
+  **≈ `r fr(h100_h, 1)` h d'un H100** (≈ 5 000 tokens/s, cf. plus haut) ;
+  auxquels s'ajoutent `r fr(h$request_count, 0)` requêtes à Claude Haiku 5.5
+  (`r fr(h$total_tokens / 1e6, 1)` M tokens, `r fr(h$total_cost_usd)` \$) pour
+  l'exploration, soit **`r fr(g$total_cost_usd + h$total_cost_usd)` \$** au total.
 :::
