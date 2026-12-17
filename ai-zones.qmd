@@ -1,0 +1,284 @@
+---
+title: "Centres de calcul pour l'Intelligence Artificielle"
+author: "Xavier Timbeau"
+date: 2026-12-17
+lang: fr
+format:
+  html: 
+    cap-location: top
+execute:
+  echo: false
+  warning: false
+resources:
+  - www/
+---
+
+```{r setup}
+#| include: false
+ofce::init_qmd()
+d <- ofce::source_data("data/epoch.r")
+aujourdhui <- format(Sys.Date(), "%d/%m/%Y")
+options(ofce.base_size = 12)
+```
+
+```{r}
+#| label: zones
+##| fig-cap: "Centres de données pour l'intelligence artificielle"
+#| fig-asp: 0.85
+# waffle par zones : une colonne par zone géographique, grands centres
+# de fig-centres replacés dans leur zone. 1 carré = 25 éq. JZ4.
+h100_tf <- d$gpu$bf16_tflops[str_detect(d$gpu$gpu, "H100")]
+a100_tf <- d$gpu$bf16_tflops[str_detect(d$gpu$gpu, "A100")]
+jz4 <- 1456 + 416 * a100_tf / h100_tf + 1832 * 125 / h100_tf
+unit <- 25 ; W <- 10 ; gap <- 1.5
+fr <- \(x) vapply(x, \(v) format(v, decimal.mark=",", big.mark=" ", trim=TRUE, scientific=FALSE), character(1))
+
+zones <- c("États-Unis", "Asie du Sud-Est", "Chine", "Europe", "Reste du monde")
+zone_tot <- d$centres |>
+  mutate(zone = recode(region, "Moyen-Orient" = "Reste du monde", "Autres" = "Reste du monde")) |>
+  group_by(zone) |> summarise(eq = sum(h100eq) / jz4) |> deframe()
+zone_tot <- zone_tot[zones]
+n_sites <- d$centres |>
+  mutate(zone = recode(region, "Moyen-Orient" = "Reste du monde", "Autres" = "Reste du monde")) |>
+  count(zone) |> deframe()
+
+# grands centres étiquetés : top 10 États-Unis, top 3 Asie du Sud-Est,
+# top 2 Chine, Europe agrégée, Stargate Émirats
+us_top10 <- d$centres |> filter(region == "États-Unis") |> slice_max(h100eq, n = 10)
+ase_top3 <- d$centres |> filter(region == "Asie du Sud-Est") |> slice_max(h100eq, n = 3)
+cn_top2  <- d$centres |> filter(region == "Chine") |> slice_max(h100eq, n = 2)
+nom_court <- c("Colossus 2"="Colossus 2", "OpenAI Stargate Abilene"="Stargate Abilene",
+  "Anthropic-Amazon New Carlisle"="New Carlisle", "Meta Prometheus"="Prometheus",
+  "Microsoft Fairwater Atlanta"="Fairwater Atlanta", "Google Pryor"="Pryor",
+  "Microsoft Fairwater Wisconsin"="Fairwater Wisconsin", "Google Fort Wayne"="Fort Wayne",
+  "Google Columbus"="Columbus", "Google New Albany"="New Albany",
+  "DayOne Nusajaya"="DayOne Nusajaya", "DayOne Kempas"="DayOne Kempas",
+  "Bridge Data Centres MY06"="Bridge MY06", "VNET Bayin Ulanqab"="VNET Bayin",
+  "Huawei Horinger"="Huawei Horinger", "OpenAI Stargate UAE"="Stargate Émirats")
+
+blocs <- bind_rows(us_top10, ase_top3, cn_top2) |>
+  transmute(nom = str_remove(Name, " \\(North\\)"),
+            proprietaire = if_else(str_detect(Name, "DayOne"), "ByteDance",
+                                   str_remove(coalesce(Owner, Country), " #.*")),
+            pays = recode(Country, "United States" = "États-Unis", "Malaysia" = "Malaisie"),
+            eq_jz4 = h100eq / jz4,
+            zone = region,
+            label = TRUE) |>
+  bind_rows(
+    tibble(nom = "Europe entière", proprietaire = NA_character_, pays = "Europe",
+           eq_jz4 = zone_tot["Europe"], zone = "Europe", label = TRUE),
+    d$centres |> filter(region == "Moyen-Orient") |>
+      transmute(nom = Name, proprietaire = str_remove(Owner, " #.*"), pays = Country,
+                eq_jz4 = h100eq / jz4, zone = "Reste du monde", label = TRUE)) |>
+  mutate(nom_court = coalesce(nom_court[nom], nom), n = round(eq_jz4 / unit))
+
+blocs_zone <- blocs |> group_by(zone) |> summarise(eq_b = sum(eq_jz4), n_b = sum(n))
+reste <- tibble(zone = zones) |>
+  mutate(eq_reste = zone_tot[zone] - blocs_zone$eq_b[match(zone, blocs_zone$zone)],
+         n_reste = floor(zone_tot[zone]/unit) - blocs_zone$n_b[match(zone, blocs_zone$zone)])
+blocs <- bind_rows(blocs,
+  reste |> transmute(nom = "Autres centres", proprietaire = NA_character_, pays = "divers",
+                     eq_jz4 = eq_reste, zone, n = n_reste, nom_court = "Autres centres",
+                     label = FALSE)) |>
+  filter(n > 0) |>
+  arrange(match(zone, zones), desc(label), desc(eq_jz4)) |>
+  mutate(cum_n = lag(cumsum(n), default = 0), .by = zone)
+
+cols_zone <- c("États-Unis"="#21606E", "Asie du Sud-Est"="#E39A14", "Chine"="#B42400",
+               "Europe"="#1D7F8C", "Reste du monde"="#B4B1B8")
+zx <- set_names((seq_along(zones) - 1) * (W + gap), zones)
+n_france_sq <- round(53000 / jz4 / unit)
+
+# teinte propre à chaque grand centre : dégradé de la couleur de zone,
+# du plus foncé (plus gros centre, en bas de colonne) au plus clair ;
+# les « autres centres » restent en teinte claire uniforme
+mix <- function(hex, f) {  # f > 0 : éclaircit, f < 0 : assombrit
+  col <- col2rgb(hex)[, 1]
+  cible <- if (f >= 0) c(255,255,255) else c(0,0,0)
+  col <- round(col + abs(f) * (cible - col))
+  rgb(col[1], col[2], col[3], maxColorValue = 255)
+}
+gamme <- function(base, n) colorRampPalette(c(mix(base, -0.52), base, mix(base, 0.55)))(n)
+pal <- blocs |>
+  group_by(zone) |>
+  summarise(n_lab = sum(label), base = unname(cols_zone[zone[1]]), .groups = "drop")
+pal_list <- set_names(map2(pal$base, pmax(pal$n_lab, 2), gamme), pal$zone)
+base_map <- set_names(pal$base, pal$zone)
+nlab_map <- set_names(pal$n_lab, pal$zone)
+blocs <- blocs |>
+  mutate(rang = if_else(label, row_number(), NA_integer_), .by = zone,
+         coul = pmap_chr(list(zone, rang, label), \(z, r, l) {
+           if (!l) return(paste0(base_map[z], "59"))
+           if (nlab_map[z] <= 1) return(base_map[z])
+           pal_list[[z]][r]}))
+
+carres <- blocs |>
+  mutate(infobulle = str_c("<b>", nom, "</b>",
+                           if_else(is.na(proprietaire), "", str_c(" (", proprietaire, ", ", pays, ")")),
+                           "<br>", fr(round(eq_jz4)), " éq. JZ4",
+                           if_else(nom == "Autres centres",
+                                   str_c("<br>", unname(n_sites[zone]), " sites recensés, ",
+                                         fr(round(eq_jz4*jz4)), " éq. H100"), "")),
+         infobulle = if_else(nom == "Europe entière",
+                             str_c("<b>Europe entière</b><br>tous centres Epoch confondus<br>",
+                                   fr(round(eq_jz4)), " éq. JZ4"), infobulle)) |>
+  tidyr::uncount(n, .id = "k0") |>
+  group_by(zone, nom) |> mutate(k = cum_n[1] + k0 - 1) |> ungroup() |>
+  mutate(en_france = nom == "Europe entière" & k0 <= n_france_sq,
+         fill = if_else(en_france, "#2447D6", coul),
+         infobulle = if_else(en_france,
+                             str_c("<b>France</b> (tous sites confondus)<br>≈ ",
+                                   fr(round(53000/jz4)), " éq. JZ4"),
+                             infobulle),
+         x = zx[zone] + k %% W + 0.5,
+         y = k %/% W + 0.5)
+
+# contour continu de chaque datacenter : arête pleine (longueur 1) pour chaque
+# côté de carré qui touche un carré d'un autre bloc ou le fond
+cl <- carres |>
+  transmute(zone, nom,
+            col = as.integer(round(x - zx[zone] - 0.5)),
+            row = as.integer(round(y - 0.5)))
+vk <- cl |> rename(nomv = nom)
+aretes <- bind_rows(
+  cl |> left_join(mutate(vk, col = col - 1), by = c("zone", "col", "row")) |>
+    filter(is.na(nomv) | nomv != nom) |>
+    transmute(x = zx[zone] + col + 1, y = row, xend = x, yend = row + 1),
+  cl |> left_join(mutate(vk, col = col + 1), by = c("zone", "col", "row")) |>
+    filter(is.na(nomv) | nomv != nom) |>
+    transmute(x = zx[zone] + col, y = row, xend = x, yend = row + 1),
+  cl |> left_join(mutate(vk, row = row - 1), by = c("zone", "col", "row")) |>
+    filter(is.na(nomv) | nomv != nom) |>
+    transmute(x = zx[zone] + col, y = row + 1, xend = x + 1, yend = y),
+  cl |> left_join(mutate(vk, row = row + 1), by = c("zone", "col", "row")) |>
+    filter(is.na(nomv) | nomv != nom) |>
+    transmute(x = zx[zone] + col, y = row, xend = x + 1, yend = y))
+# inset France (patchwork::inset_element) : le carreau France décomposé
+# en sous-carreaux — 1 sous-carreau = 1 éq. JZ4 ≈ 1 819 éq. H100
+fr_eq <- 53000 / jz4                    # ≈ 29,1 éq. JZ4 pour la France
+fr_w <- 6                               # sous-carreaux par rangée dans l'inset
+fr_inset <- tibble(k = seq_len(floor(fr_eq)) - 1) |>
+  mutate(x = k %% fr_w + 0.5, y = k %/% fr_w + 0.5,
+         infobulle = str_c("<b>France</b><br>", floor(fr_eq),
+                           " sous-carreaux ≈ le carreau France (1 carreau = 25 éq. JZ4)",
+                           "<br>1 sous-carreau = 1 éq. Jean Zay 4 ≈ 1 800 éq. H100"))
+
+logo <- c(SpaceXAI="xai", Oracle="oracle", Amazon="amazon", Meta="meta",
+          Microsoft="microsoft", Google="google", ByteDance="bytedance")
+etiq <- blocs |> filter(label, n >= 8) |>
+  mutate(cx = zx[zone] + W/2,
+         cy = (cum_n + n/2) %/% W + 0.5,
+         fill = coul,
+         lab = if_else(is.na(logo[proprietaire]),
+                       str_c("**", nom_court, "** · ", proprietaire),
+                       str_c("![logo](www/logos/", logo[proprietaire], ".png) **", nom_court, "**")))
+label_style <- modify_style(
+  marquee::classic_style(8, "Arimo", margin = trbl(0)),
+  "body", padding = skip_inherit(trbl(1)),
+  border = "#FFFFFF00", border_width = skip_inherit(trbl(0)), border_radius = 2.5)
+
+part <- zone_tot / sum(zone_tot)
+p_zones <- (ggplot(carres) +
+  aes(x, y, fill = fill, tooltip = infobulle) +
+  geom_tile_interactive(width = 0.92, height = 0.92, color = NA) +
+  geom_segment(data = aretes, aes(x = x, y = y, xend = xend, yend = yend),
+               color = "white", linewidth = 0.75, lineend = "butt",
+               inherit.aes = FALSE) +
+  # repère du carreau France, source du zoom (voir inset)
+  # geom_rect(data = tibble(xmin = zx["Europe"], xmax = zx["Europe"] + 1,
+  #                         ymin = 0, ymax = 1),
+  #           aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
+  #           fill = NA, color = "#2447D6", linewidth = 0.6, linetype = "22",
+  #           inherit.aes = FALSE) +
+  # connecteurs vers l'inset : des coins hauts du carreau France vers les
+  # coins bas du waffle ; inset_element left .70/right .835 → x 37,7/45,3,
+  # bottom .15 → y 5 (panneau x [-1,5 ; 54,5], y [0 ; 33,7]) — recalculer
+  # si la position de l'inset change
+  geom_segment(data = tibble(x = c(zx["Europe"]+0.2, zx["Europe"] + 0.8),
+                             y = 1.2,
+                             xend = c(37.4, 44),
+                             yend = 5.4),
+               aes(x = x, y = y, xend = xend, yend = yend),
+               color = "#2447D6", linewidth = 0.4, linetype = "11",
+               inherit.aes = FALSE) +
+  geom_marquee(data = etiq, aes(x = cx, y = cy, label = lab, fill = fill),
+               color = "white", hjust = 0.5,
+               size = 5, size.unit = "pt", inherit.aes = FALSE, style = label_style) +
+  # geom_marquee(data = tibble(x = zx["Europe"]  , y = 1.5, lab = "France"),
+  #              aes(x, y, label = lab), fill = NA, color = "#2447D6",
+  #              hjust = 0, size = 6, size.unit = "pt", inherit.aes = FALSE,
+  #              style = label_style) +
+  geom_marquee(data = tibble(x = 12 + 0.5, y = max(carres$y) - 1,
+                             lab = "Un carreau = 25 éq. Jean Zay 4 (45k H100)"),
+               aes(x, y, label = lab), fill = NA, color = "#666666",
+               hjust = 0, size = 9, size.unit = "pt", inherit.aes = FALSE,
+               style = label_style) +
+  geom_segment(
+    data = tibble(x=10.2, xend = 12.5, y=max(carres$y) - 3, yend = max(carres$y) - 1.5 ),
+    aes(x = x, y = y, xend = xend, yend = yend, tooltip = NULL, fill = NULL),
+    linetype = "11", linewidth = 0.5, color = "gray35") +
+  scale_fill_identity() +
+  scale_x_continuous(breaks = zx + W/2,
+                     labels = str_c("**", names(zx), "**  \n", fr(round(zone_tot)),
+                                    " éq. JZ4 · ", fr(round(100*part)), " \\%"),
+                     expand = expansion(add = 1.5)) +
+  scale_y_continuous(breaks = NULL, expand = expansion(mult = c(0, 0.02))) +
+  theme_ofce() +
+  theme(
+    axis.line.y = element_blank(),
+    axis.text.x = element_marquee(size = rel(0.9), hjust = 0.5, margin = margin(t=4)),
+    axis.ticks.x = element_blank(), axis.line.x = element_blank(),
+    panel.grid = element_blank()) +
+  coord_fixed() + labs(x = NULL, y = NULL) +
+  ofce_caption(source = "Epoch AI, « AI data centers », téléchargé le {aujourdhui} XT CC BY 4.0",
+               ofce = FALSE) +
+  # étiquette de l'inset, dans les coordonnées du panneau principal
+  # (centrée sur la boîte inset_element : x 37,7–45,3, sommet y 11,8)
+  geom_marquee(data = tibble(x = 41.5, y = 12.7,
+                             lab = str_c("**France** · détail du carreau  \n",
+                                         "un sous-carreau = 1 éq. JZ4")),
+               aes(x, y, label = lab), fill = NA, color = "#2447D6",
+               hjust = 0.5, size = 7, size.unit = "pt", inherit.aes = FALSE,
+               style = label_style))
+
+# l'inset : waffle France (1 sous-carreau = 1 éq. JZ4), avec ses propres
+# échelles et son thème — patchwork le place dans le panneau principal
+p_fr <- ggplot(fr_inset, aes(x, y, tooltip = infobulle)) +
+  geom_tile_interactive(width = 0.92, height = 0.92, fill = "#2447D6", color = NA) +
+  scale_x_continuous(breaks = NULL, expand = expansion(add = 0.35)) +
+  scale_y_continuous(breaks = NULL, expand = expansion(add = 0.35)) +
+  coord_fixed() +
+  theme_void() +
+  theme(plot.background = element_rect(fill = "white", colour = NA))
+
+(p_zones + patchwork::inset_element(p_fr, left = 0.70, bottom = 0.15, right = 0.835,
+                         top = 0.35, align_to = "panel")) |>
+  girafy(r = -1)
+```
+
+Les données d'Epoch AI ont une couverture partielle, reposent sur des données diverses (dont la presse) et peuvent mal estimer la puissance de calcul installée. Seuls les centres de calcul en service et utilisables pour l'Intelligence Artificielle (IA) sont pris en compte ici (au moins des Nvidia A100 ou equivalent).
+
+Les autres centres de données ont généralement une consommation électrique plus faible d'un ordre de grandeur au moins.
+
+Le H100 SXM est un GPU développé et produit par Nvidia, commercialisé en 2022 (80Go RAM, 700W, 990 TFlop/s en BF16), pris comme unité de référence. Un nœud de 8 H100 SXM (640 Go de RAM) peut servir un peu plus de 1 000 conversations en simultané pour le modèle à poids ouvert GLM 5.3. L'équivalence est établie sur la performance en BF16. Un GB300 (2025) a ainsi une performance de 2 500 TFlop/s en BF16).
+
+Que l'on considère la capacité de calcul (en equivalent H100), la puissance électrique déclarée ou encore le montant des CAPEX (cumul des dépenses d'investiment), le ratio entre les Etats-Unis et l'Europe est approximativement le même autour de 2% (puissance USA 13,4 GW, Europe 0,27 ; 14,7 millions H100 USA, 300 mille en Europe ; 507 Mds USD aux USA, 10 Mds USD en Europe). Colossus 2, de xAI/SpaceX à Memphis, Tenessee, USA, a une puissance de calcul égale à 5 fois celle de l'Europe tout entière). 
+
+Les très grands centres de calcul sont indiqués sur le graphique ainsi que dans les infobulles. Les deux centres DayOne sont localisés en Malaisie, proche de Singapour, et sont la propriété de ByteDance, opérateur chinois de TikTok.
+
+Un zoom est fait sur la France (carreaux bleu roi). Dans le zoom, un sous-carreau représente un équivalent Jean Zay 4, i.e. approximativement 1 800 eq. H100 SXM.
+
+### Sources {.unnumbered}
+
+- Epoch AI — [AI data centers](https://epoch.ai/data/ai-data-centers),
+  [Machine learning hardware](https://epoch.ai/data/machine-learning-hardware),
+  [AI models](https://epoch.ai/data/ai-models), CC BY 4.0, téléchargés le 12/12/2026
+
+- Flopper — AI GPU datacenters in France ; Top500 ; DCD — Jean Zay H100 ;
+  [IDRIS](https://www.idris.fr/docs/jean-zay/jean-zay/jean-zay-presentation/)
+  (Jean Zay, 125,9 PFlop/s) ; 
+  [GENCI/CNRS](https://www.genci.fr/en/news/genci-and-cnrs-choose-eviden-make-jean-zay-supercomputer-one-most-powerful-france) (extension Eviden, 40 M€, France 2030) ; Usine Nouvelle (1,4 MW) ;
+
+- [The Shift Project — « Déploiement actuel et à venir des centres de données en France » (novembre 2026)](https://theshiftproject.org/) ;
+
+- Code et données : [github.com/xtimbeau/ia](https://github.com/xtimeau/ia)

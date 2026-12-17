@@ -1,0 +1,4 @@
+INFO [2026-12-17 12:24:53] Refreshing 1 source files
+INFO [2026-12-17 12:24:53] Initializing with init_fn()
+INFO [2026-12-17 12:24:53] sourcoising /Users/xt/github/ia/data/epoch.r
+SUCCESS [2026-12-17 12:24:56] data/epoch.r (forced) in 2.24 sec. (26.1K)

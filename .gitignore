@@ -5,3 +5,6 @@
 data/epoch/
 
 data/cache-tiles/
+
+/.quarto/
+**/*.quarto_ipynb

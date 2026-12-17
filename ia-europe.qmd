@@ -12,6 +12,8 @@ execute:
   warning: false
 resources: 
   - www/
+  - ai-zones.html
+  - ai-zones_files/
 ---
 
 ```{r setup}
@@ -222,7 +224,6 @@ label_style <- modify_style(
                lecture = "Un carré = un équivalent Jean Zay 4 (≈ 1 800 éq. H100). Dans la bande Europe entière (296 000 éq. H100, soit ≈ 160 carrés), les carrés bleu roi représentent la France (53 000 éq. H100, tous sites confondus, soit ≈ 29 carrés — Epoch ne recense qu'une partie des sites français). Colossus 2 pèse à lui seul ≈ 810 carrés.")) |>
   girafy(r = -1)
 ```
-
 
 ## Qu'est-ce qu'un GPU ? Le H100, unité de mesure
 

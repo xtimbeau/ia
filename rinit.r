@@ -42,7 +42,7 @@ options(
   ofce.savegrah = FALSE,
   ofce.output_prefix = "ofce-")
 
-showtext::showtext_opts(dpi = 120)
+showtext::showtext_opts(dpi = 192)
 showtext::showtext_auto()
 
 tooltip_css  <-
