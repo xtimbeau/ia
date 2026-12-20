@@ -21,7 +21,7 @@ resources:
 ofce::init_qmd()
 d <- ofce::source_data("data/epoch.r")
 aujourdhui <- format(Sys.Date(), "%d/%m/%Y")
-options(ofce.base_size = 14)
+options(ofce.base_size = 13.5)
 ```
 
 ## Trois écarts, une même histoire
@@ -52,8 +52,7 @@ américains — compte **cinq fois plus** de GPU que l'Europe entière.
 ## Capacité, puissance et capital des grands centres IA
 
 ```{r}
-#| label: fig-ecart
-#| fig-cap: ""
+#| label: ecart
 #| fig-asp: 0.45
 cc <- ofce::ife_palette_focus()
 
@@ -100,128 +99,238 @@ tt <- metriques |>
 ## Les plus grands centres de données IA du monde
 
 ```{r}
-#| label: fig-centres
-#| fig-cap: ""
-#| fig-asp: 0.55
-europe_total <- sum(d$regions$h100eq[d$regions$region == "Europe"])
-france_total <- d$centres$h100eq[d$centres$Country == "France"]
-
-# unité : équivalent Jean Zay 4 (1 456 H100 + 416 A100 + 1 832 V100,
-# à puissance tenseur BF16/FP16 ; V100 : 125 TFLOP/s)
+#| label: centres
+#| fig-asp: 0.6
+# waffle par zones : une colonne par zone géographique, grands centres
+# replacés dans leur zone. 1 carreau = 25 éq. JZ4.
 h100_tf <- d$gpu$bf16_tflops[str_detect(d$gpu$gpu, "H100")]
 a100_tf <- d$gpu$bf16_tflops[str_detect(d$gpu$gpu, "A100")]
 jz4 <- 1456 + 416 * a100_tf / h100_tf + 1832 * 125 / h100_tf
+unit <- 25 ; W <- 12 ; gap <- 1.5
+fr <- \(x) vapply(x, \(v) format(v, decimal.mark=",", big.mark=" ", trim=TRUE, scientific=FALSE), character(1))
 
-ii <- ife_palette()
+zones <- c("États-Unis", "Asie du Sud-Est", "Chine", "Europe", "Reste du monde")
+zone_tot <- d$centres |>
+  mutate(zone = recode(region, "Moyen-Orient" = "Reste du monde", "Autres" = "Reste du monde")) |>
+  group_by(zone) |> summarise(eq = sum(h100eq) / jz4) |> deframe()
+zone_tot <- zone_tot[zones]
+n_sites <- d$centres |>
+  mutate(zone = recode(region, "Moyen-Orient" = "Reste du monde", "Autres" = "Reste du monde")) |>
+  count(zone) |> deframe()
 
-top10 <- d$centres |>
-  slice_max(h100eq, n = 10) |>
-  mutate(nom = str_remove(Name, " \\(North\\)"),
-         proprietaire = if_else(is.na(Owner) & str_detect(Name, "DayOne"),
-                                "ByteDance", str_remove(coalesce(Owner, Country), " #.*")),
-         pays = recode(Country, "United States" = "États-Unis",
-                       "Malaysia" = "Malaisie", .default = Country),
-         eq_jz4 = h100eq / jz4)
+# grands centres étiquetés : top 10 États-Unis, top 3 Asie du Sud-Est,
+# top 2 Chine, Europe agrégée, Stargate Émirats
+us_top10 <- d$centres |> filter(region == "États-Unis") |> slice_max(h100eq, n = 10)
+ase_top3 <- d$centres |> filter(region == "Asie du Sud-Est") |> slice_max(h100eq, n = 3)
+cn_top2  <- d$centres |> filter(region == "Chine") |> slice_max(h100eq, n = 2)
+nom_court <- c("Colossus 2"="Colossus 2", "OpenAI Stargate Abilene"="Stargate Abilene",
+  "Anthropic-Amazon New Carlisle"="New Carlisle", "Meta Prometheus"="Prometheus",
+  "Microsoft Fairwater Atlanta"="Fairwater Atlanta", "Google Pryor"="Pryor",
+  "Microsoft Fairwater Wisconsin"="Fairwater Wisconsin", "Google Fort Wayne"="Fort Wayne",
+  "Google Columbus"="Columbus", "Google New Albany"="New Albany",
+  "DayOne Nusajaya"="DayOne Nusajaya", "DayOne Kempas"="DayOne Kempas",
+  "Bridge Data Centres MY06"="Bridge MY06", "VNET Bayin Ulanqab"="VNET Bayin",
+  "Huawei Horinger"="Huawei Horinger", "OpenAI Stargate UAE"="Stargate Émirats")
 
-# waffle : un carré = un équivalent Jean Zay 4, rangées de `W` carrés par centre
-W <- 100
+blocs <- bind_rows(us_top10, ase_top3, cn_top2) |>
+  transmute(nom = str_remove(Name, " \\(North\\)"),
+            proprietaire = if_else(str_detect(Name, "DayOne"), "ByteDance",
+                                   str_remove(coalesce(Owner, Country), " #.*")),
+            pays = recode(Country, "United States" = "États-Unis", "Malaysia" = "Malaisie"),
+            eq_jz4 = h100eq / jz4,
+            zone = region,
+            label = TRUE) |>
+  bind_rows(
+    tibble(nom = "Europe entière", proprietaire = NA_character_, pays = "Europe",
+           eq_jz4 = zone_tot["Europe"], zone = "Europe", label = TRUE),
+    d$centres |> filter(region == "Moyen-Orient") |>
+      transmute(nom = Name, proprietaire = str_remove(Owner, " #.*"), pays = Country,
+                eq_jz4 = h100eq / jz4, zone = "Reste du monde", label = TRUE)) |>
+  mutate(nom_court = coalesce(nom_court[nom], nom), n = round(eq_jz4 / unit))
 
-waf <- bind_rows(
-  top10 |>
-    arrange(desc(eq_jz4)) |>
-    mutate(n = round(eq_jz4)),
-  tibble(nom = "Europe entière",
-         pays = "Repère",
-         proprietaire = NA_character_,
-         # Europe : total Epoch. La France (53 000 éq. H100, tableau « la France
-         # aujourd'hui ») est dessinée en bleu roi au début de la bande : Epoch
-         # ne recense qu'une partie des sites français.
-         n = round(europe_total / jz4),
-         eq_jz4 = n)) |>
-  mutate(rangees = ceiling(n / W),
-         cum = lag(cumsum(rangees), default = 0),
-         bande = row_number(),
-         infobulle = str_c("<b>", nom, "</b>",
-                           if_else(pays == "Repère", "<br>tous centres confondus",
-                                   str_c(" (", proprietaire, ", ", pays, ")")),
-                           "<br>", fmt_val(n), " éq. JZ4"))
-total_rangees <- sum(waf$rangees)
-n_france <- round(53000 / jz4)
+blocs_zone <- blocs |> group_by(zone) |> summarise(eq_b = sum(eq_jz4), n_b = sum(n))
+reste <- tibble(zone = zones) |>
+  mutate(eq_reste = zone_tot[zone] - blocs_zone$eq_b[match(zone, blocs_zone$zone)],
+         n_reste = floor(zone_tot[zone]/unit) - blocs_zone$n_b[match(zone, blocs_zone$zone)])
+blocs <- bind_rows(blocs,
+  reste |> transmute(nom = "Autres centres", proprietaire = NA_character_, pays = "divers",
+                     eq_jz4 = eq_reste, zone, n = n_reste, nom_court = "Autres centres",
+                     label = FALSE)) |>
+  filter(n > 0) |>
+  arrange(match(zone, zones), desc(label), desc(eq_jz4)) |>
+  mutate(cum_n = lag(cumsum(n), default = 0), .by = zone)
 
-carres <- waf |>
-  tidyr::uncount(n) |>
-  group_by(bande) |>
-  mutate(k = row_number() - 1) |>
-  ungroup() |>
-  mutate(en_france = nom == "Europe entière" & k < n_france,
-         pays = if_else(en_france, "France", pays),
+cols_zone <- c("États-Unis"="#21606E", "Asie du Sud-Est"="#E39A14", "Chine"="#B42400",
+               "Europe"="#1D7F8C", "Reste du monde"="#B4B1B8")
+zx <- set_names((seq_along(zones) - 1) * (W + gap), zones)
+n_france_sq <- round(53000 / jz4 / unit)
+
+# teinte propre à chaque grand centre : dégradé de la couleur de zone,
+# du plus foncé (plus gros centre, en bas de colonne) au plus clair ;
+# les « autres centres » restent en teinte claire uniforme
+mix <- function(hex, f) {  # f > 0 : éclaircit, f < 0 : assombrit
+  col <- col2rgb(hex)[, 1]
+  cible <- if (f >= 0) c(255,255,255) else c(0,0,0)
+  col <- round(col + abs(f) * (cible - col))
+  rgb(col[1], col[2], col[3], maxColorValue = 255)
+}
+gamme <- function(base, n) colorRampPalette(c(mix(base, -0.52), base, mix(base, 0.55)))(n)
+pal <- blocs |>
+  group_by(zone) |>
+  summarise(n_lab = sum(label), base = unname(cols_zone[zone[1]]), .groups = "drop")
+pal_list <- set_names(map2(pal$base, pmax(pal$n_lab, 2), gamme), pal$zone)
+base_map <- set_names(pal$base, pal$zone)
+nlab_map <- set_names(pal$n_lab, pal$zone)
+blocs <- blocs |>
+  mutate(rang = if_else(label, row_number(), NA_integer_), .by = zone,
+         coul = pmap_chr(list(zone, rang, label), \(z, r, l) {
+           if (!l) return(paste0(base_map[z], "59"))
+           if (nlab_map[z] <= 1) return(base_map[z])
+           pal_list[[z]][r]}))
+
+carres <- blocs |>
+  mutate(infobulle = str_c("<b>", nom, "</b>",
+                           if_else(is.na(proprietaire), "", str_c(" (", proprietaire, ", ", pays, ")")),
+                           "<br>", fr(round(eq_jz4)), " éq. JZ4",
+                           if_else(nom == "Autres centres",
+                                   str_c("<br>", unname(n_sites[zone]), " sites recensés, ",
+                                         fr(round(eq_jz4*jz4)), " éq. H100"), "")),
+         infobulle = if_else(nom == "Europe entière",
+                             str_c("<b>Europe entière</b><br>tous centres Epoch confondus<br>",
+                                   fr(round(eq_jz4)), " éq. JZ4"), infobulle)) |>
+  tidyr::uncount(n, .id = "k0") |>
+  group_by(zone, nom) |> mutate(k = cum_n[1] + k0 - 1) |> ungroup() |>
+  mutate(en_france = nom == "Europe entière" & k0 <= n_france_sq,
+         fill = if_else(en_france, "#2447D6", coul),
          infobulle = if_else(en_france,
-                             str_c("<b>France entière</b><br>tous sites confondus<br>≈ ",
-                                   n_france, " éq. JZ4"),
+                             str_c("<b>France</b> (tous sites confondus)<br>≈ ",
+                                   fr(round(53000/jz4)), " éq. JZ4"),
                              infobulle),
-         x = k %% W + 0.5,
-         y = total_rangees - cum - (bande - 1) * 0.8 - k %/% W - 0.5)
+         x = zx[zone] + k %% W + 0.5,
+         y = k %/% W + 0.5)
 
-centre_y <- waf |>
-  mutate(cy = total_rangees - cum - (rangees - 1) / 2 - 0.5 - (bande - 1) * 0.8)
+# contour continu de chaque datacenter : arête pleine (longueur 1) pour chaque
+# côté de carré qui touche un carré d'un autre bloc ou le fond
+cl <- carres |>
+  transmute(zone, nom,
+            col = as.integer(round(x - zx[zone] - 0.5)),
+            row = as.integer(round(y - 0.5)))
+vk <- cl |> rename(nomv = nom)
+aretes <- bind_rows(
+  cl |> left_join(mutate(vk, col = col - 1), by = c("zone", "col", "row")) |>
+    filter(is.na(nomv) | nomv != nom) |>
+    transmute(x = zx[zone] + col + 1, y = row, xend = x, yend = row + 1),
+  cl |> left_join(mutate(vk, col = col + 1), by = c("zone", "col", "row")) |>
+    filter(is.na(nomv) | nomv != nom) |>
+    transmute(x = zx[zone] + col, y = row, xend = x, yend = row + 1),
+  cl |> left_join(mutate(vk, row = row - 1), by = c("zone", "col", "row")) |>
+    filter(is.na(nomv) | nomv != nom) |>
+    transmute(x = zx[zone] + col, y = row + 1, xend = x + 1, yend = y),
+  cl |> left_join(mutate(vk, row = row + 1), by = c("zone", "col", "row")) |>
+    filter(is.na(nomv) | nomv != nom) |>
+    transmute(x = zx[zone] + col, y = row, xend = x + 1, yend = y))
+# inset France (patchwork::inset_element) : le carreau France décomposé
+# en sous-carreaux — 1 sous-carreau = 1 éq. JZ4 ≈ 1 819 éq. H100
+fr_eq <- 53000 / jz4                    # ≈ 29,1 éq. JZ4 pour la France
+fr_w <- 6                               # sous-carreaux par rangée dans l'inset
+fr_inset <- tibble(k = seq_len(floor(fr_eq)) - 1) |>
+  mutate(x = k %% fr_w + 0.5, y = k %/% fr_w + 0.5,
+         infobulle = str_c("<b>France</b><br>", floor(fr_eq),
+                           " sous-carreaux ≈ le carreau France (1 carreau = 25 éq. JZ4)",
+                           "<br>1 sous-carreau = 1 éq. Jean Zay 4 ≈ 1 800 éq. H100"))
 
-# blocs blancs : logo du propriétaire + nom (www/logos/), avec une marge
-# de lisibilité autour du texte
-logo <- c(SpaceXAI = "xai", Oracle = "oracle", Amazon = "amazon",
-          Meta = "meta", Microsoft = "microsoft", Google = "google",
-          ByteDance = "bytedance")
-etiq <- centre_y |>
-  filter(!is.na(proprietaire)) |>
-  mutate(label = str_c("![logo](www/logos/", logo[proprietaire], ".png) ",
-                       proprietaire),
-         box_x = 0.3 + 10.5 / 2)
-
+logo <- c(SpaceXAI="xai", Oracle="oracle", Amazon="amazon", Meta="meta",
+          Microsoft="microsoft", Google="google", ByteDance="bytedance")
+etiq <- blocs |> filter(label, n >= 8) |>
+  mutate(cx = zx[zone] + W/2,
+         cy = (cum_n + n/2) %/% W + 0.5,
+         fill = coul,
+         lab = if_else(is.na(logo[proprietaire]),
+                       str_c("**", nom_court, "** · ", proprietaire),
+                       str_c("![logo](www/logos/", logo[proprietaire], ".png) **", nom_court, "**")))
 label_style <- modify_style(
   marquee::classic_style(8, "Arimo", margin = trbl(0)),
-  "body",
-  padding = skip_inherit(trbl(1)),
-  # liseré blanc translucide : effet verre dépoli
-  border = "#FFFFFFFF",
-  border_width = skip_inherit(trbl(0)),
-  border_radius = 2.5
-)
+  "body", padding = skip_inherit(trbl(1)),
+  border = "#FFFFFF00", border_width = skip_inherit(trbl(0)), border_radius = 2.5)
 
-(ggplot(carres) +
-  aes(x = x, y = y, fill = pays, tooltip = infobulle) +
-  geom_tile_interactive(width = 0.9, height = 0.9) +
-  # geom_tile_interactive(data = etiq,
-  #                       aes(x = box_x, y = cy, tooltip = infobulle),
-  #                       width = 10.5, height = 1.7,
-  #                       fill = "white", color = "grey75",
-  #                       inherit.aes = FALSE) +
-  geom_marquee(
-    data = etiq,
-    aes(x = 0.8, y = cy, label = label),
-    fill = "#FFFFFFD0", alpha = 1, color = "black",
-    style = label_style,
-    hjust = 0, size = 5, size.unit = "pt", inherit.aes = FALSE) +
-  scale_y_continuous(breaks = centre_y$cy, labels = centre_y$nom,
-                     expand = expansion(mult = c(0, 0))) +
-  scale_x_continuous(breaks = NULL, expand = expansion(mult = c(0, 0))) +
-  scale_fill_manual(values = c(`États-Unis` = "orange2", `Malaisie` = "purple",
-                               `France` = "#2447D6", `Repère` = "lightblue"),
-                    breaks = c("États-Unis", "Malaisie", "France")) +
+part <- zone_tot / sum(zone_tot)
+p_zones <- (ggplot(carres) +
+  aes(x, y, fill = fill, tooltip = infobulle) +
+  geom_tile_interactive(width = 0.92, height = 0.92, color = NA) +
+  geom_segment(data = aretes, aes(x = x, y = y, xend = xend, yend = yend),
+               color = "white", linewidth = 0.75, lineend = "butt",
+               inherit.aes = FALSE) +
+  # repère du carreau France, source du zoom (voir inset)
+  # geom_rect(data = tibble(xmin = zx["Europe"], xmax = zx["Europe"] + 1,
+  #                         ymin = 0, ymax = 1),
+  #           aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
+  #           fill = NA, color = "#2447D6", linewidth = 0.6, linetype = "22",
+  #           inherit.aes = FALSE) +
+  # connecteurs vers l'inset : des coins hauts du carreau France vers les
+  # coins bas du waffle ; W = 12, inset_element left .70/right .805 →
+  # l'encart occupe x 43,0–48,9, bas y 4,7, sommet y 9,6 (mesuré dans le
+  # SVG rendu) — recalculer si W ou la position de l'inset changent
+  geom_segment(data = tibble(x = c(zx["Europe"]+0.2, zx["Europe"] + 0.8),
+                             y = 1.2,
+                             xend = c(43.0, 48.9),
+                             yend = 4.7),
+               aes(x = x, y = y, xend = xend, yend = yend),
+               color = "#2447D6", linewidth = 0.4, linetype = "11",
+               inherit.aes = FALSE) +
+  geom_marquee(data = etiq, aes(x = cx, y = cy, label = lab, fill = fill),
+               color = "white", hjust = 0.5,
+               size = 5, size.unit = "pt", inherit.aes = FALSE, style = label_style) +
+  # geom_marquee(data = tibble(x = zx["Europe"]  , y = 1.5, lab = "France"),
+  #              aes(x, y, label = lab), fill = NA, color = "#2447D6",
+  #              hjust = 0, size = 6, size.unit = "pt", inherit.aes = FALSE,
+  #              style = label_style) +
+  geom_marquee(data = tibble(x = 12 + 0.5, y = max(carres$y) - 1,
+                             lab = "Un carreau = 25 éq. Jean Zay 4 (45k H100)"),
+               aes(x, y, label = lab), fill = NA, color = "#666666",
+               hjust = 0, size = 9, size.unit = "pt", inherit.aes = FALSE,
+               style = label_style) +
+  geom_segment(
+    data = tibble(x=10.2, xend = 12.5, y=max(carres$y) - 3, yend = max(carres$y) - 1.5 ),
+    aes(x = x, y = y, xend = xend, yend = yend, tooltip = NULL, fill = NULL),
+    linetype = "11", linewidth = 0.5, color = "gray35") +
+  scale_fill_identity() +
+  scale_x_continuous(breaks = zx + W/2,
+                     labels = str_c("**", names(zx), "**  \n", fr(round(zone_tot)),
+                                    " éq. JZ4 · ", fr(round(100*part)), " \\%"),
+                     expand = expansion(add = 1.5)) +
+  scale_y_continuous(breaks = NULL, expand = expansion(mult = c(0, 0.02))) +
   theme_ofce() +
   theme(
-    legend.key.width = unit(9, "pt"),
-    legend.text = element_marquee(size = rel(.5)),
-    legend.position = "bottom",
-    legend.direction = "horizontal",
-    axis.text.y = element_marquee(vjust=0.5, size = rel(0.6)),
-    axis.text.x = element_blank(), 
-    axis.ticks.x = element_blank(),
-    axis.title.x = element_blank(), axis.line.x = element_blank(),
+    axis.line.y = element_blank(),
+    axis.text.x = element_marquee(size = rel(0.9), hjust = 0.5, margin = margin(t=4)),
+    axis.ticks.x = element_blank(), axis.line.x = element_blank(),
     panel.grid = element_blank()) +
-  coord_fixed() +
-  labs(fill = NULL) + ylab(NULL) +
+  coord_fixed() + labs(x = NULL, y = NULL) +
   ofce_caption(source = "Epoch AI, « AI data centers », téléchargé le {aujourdhui}, CC BY 4.0",
-               note = "Les datacenters en Malaisie, proche de Singapour, ont pour client prinicipaux probablement des entreprises chinoise. DayOne Kempas par exemple fait (au moins) 70% de son CA avec TikTok (Bytedance).",
-               lecture = "Un carré = un équivalent Jean Zay 4 (≈ 1 800 éq. H100). Dans la bande Europe entière (296 000 éq. H100, soit ≈ 160 carrés), les carrés bleu roi représentent la France (53 000 éq. H100, tous sites confondus, soit ≈ 29 carrés — Epoch ne recense qu'une partie des sites français). Colossus 2 pèse à lui seul ≈ 810 carrés.")) |>
+               note = "Les datacenters en Malaisie, proche de Singapour, ont pour clients principaux, probablement, des entreprises chinoises : DayOne Kempas fait (au moins) 70 % de son chiffre d'affaires avec TikTok (ByteDance).",
+               lecture = "Un carreau = 25 éq. Jean Zay 4 (≈ 45 000 éq. H100). L'encart détaille le carreau France : un sous-carreau = 1 éq. JZ4 — la France pèse ≈ 29 sous-carreaux (Epoch ne recense qu'une partie des sites français). Colossus 2 pèse à lui seul ≈ 810 carreaux.",
+               ofce = FALSE) +
+  # étiquette de l'inset, dans les coordonnées du panneau principal
+  # (centrée sur l'encart mesuré : x 43,0–48,9, sommet y 9,6)
+  geom_marquee(data = tibble(x = 45.9, y = 11.2,
+                             lab = str_c("**France** · détail du carreau  \n",
+                                         "un sous-carreau = 1 éq. JZ4")),
+               aes(x, y, label = lab), fill = NA, color = "#2447D6",
+               hjust = 0.5, size = 7, size.unit = "pt", inherit.aes = FALSE,
+               style = label_style))
+
+# l'inset : waffle France (1 sous-carreau = 1 éq. JZ4), avec ses propres
+# échelles et son thème — patchwork le place dans le panneau principal
+p_fr <- ggplot(fr_inset, aes(x, y, tooltip = infobulle)) +
+  geom_tile_interactive(width = 0.92, height = 0.92, fill = "#2447D6", color = NA) +
+  scale_x_continuous(breaks = NULL, expand = expansion(add = 0.35)) +
+  scale_y_continuous(breaks = NULL, expand = expansion(add = 0.35)) +
+  coord_fixed() +
+  theme_void() +
+  theme(plot.background = element_rect(fill = "white", colour = NA))
+
+(p_zones + patchwork::inset_element(p_fr, left = 0.70, bottom = 0.15, right = 0.805,
+                         top = 0.35, align_to = "panel")) |>
   girafy(r = -1)
 ```
 
@@ -269,7 +378,7 @@ Le H200, le B200, le GB300 font mieux ; l'A100 moins.
 Le H100 reste la base de comparaison : rien ne l'enterre,
 aucun concurrent n'est dominant sur tous les usages.
 
-## Jean Zay 4 : le « carré » français (IDRIS, Orsay) {.smaller}
+## Jean Zay 4 : le « carreau » français (IDRIS, Orsay) {.smaller}
 
 ::: {.columns}
 ::: {.column width="48%"}
@@ -278,13 +387,13 @@ aucun concurrent n'est dominant sur tous les usages.
   sur BullSequana XH3000 (Eviden) ; puissance crête **125,9 PFlop/s**,
   la machine française la plus puissante
 - Machine complète : 1 456 H100, 416 A100, 1 832 V100,
-  ≈ **1 800 éq. H100** — le « carré » du graphique précédent
+  ≈ **1 800 éq. H100** — le « carreau » du graphique précédent page 5
 - **Coût de l'extension : 40 M€** (France 2030, via GENCI), soit
   l'équivalent de tout ce qui avait été investi sur la machine depuis 2019
 - **Consommation** : ≈ 1,4 à 2 MW (estimations ; 470 kW au repos) ;
   facture d'électricité 2,5 à 4,5 M€ par an
 - Chaleur récupérée depuis fin 2023 pour chauffer le plateau de Saclay
-  (≈ 6 500 MWh par an, 1 500 logements neufs)
+  (≈ 6,5 GWh par an, 1 500 logements neufs)
 
 :::
 ::: {.column width="48%"}
@@ -336,7 +445,7 @@ pourrait servir en théorie ≈ 200 millions de conversations simultanées.
 2 opérations par paramètre actif et par token généré.
 :::
 
-## Et Mistral ? Large 4 face à GLM 5.3 et à Anthropic {.smaller}
+## Et Mistral ? De Large 4 à Mistral 5 {.smaller}
 
 ```{r}
 ##| label: tbl-mistral
@@ -357,22 +466,33 @@ h100m <- flop * 1e24 / (1.42e18 * 720)
 fr0 <- \(x) format(round(x, -2), big.mark = " ", decimal.mark = ",", trim = TRUE)
 train_m <- \(i, s) sprintf("≈ %s (%s)", fr0(h100m[i]), s)
 tibble::tribble(
-  ~` `, ~`Mistral Large 4 (10/26)`, ~`GLM 5.3 (08/26)`, ~`Claude Opus 5.5 (09/26)`,
-  "Paramètres (totaux / actifs)", "1,05 T / 49 Md (MoE)", "744 Md / 40 Md (MoE)", "non publiés",
-  "Indice Artificial Analysis (v5.0.2)", "26", "32", "59",
-  "Poids du modèle", "ouverts", "ouverts", "fermés",
-  "Entraînement (éq. H100 × mois)", train_m(1, "est."), train_m(2, "annoncé"),
+  ~` `, ~`Mistral 5 Flash (12/26)`, ~`Mistral Large 4 (10/26)`, ~`GLM 5.3 (08/26)`, ~`Claude Opus 5.5 (09/26)`,
+  "Paramètres (totaux / actifs)", "422 Md / 24 Md (MoE)", "1,05 T / 49 Md (MoE)", "744 Md / 40 Md (MoE)", "non publiés",
+  "Indice Artificial Analysis (v5.0.2)", "40", "26", "32", "59",
+  "Poids du modèle", "ouverts", "ouverts", "ouverts", "fermés",
+  "Entraînement (éq. H100 × mois)", train_m(6, "hyp."), train_m(1, "est."), train_m(2, "annoncé"),
     train_m(5, "est."),
-  "Coût complet estimé (R&D incluse)", cout_m(1), cout_m(2), cout_m(5),
-  "Inférence par H100", "≈ 4 000 tokens/s", "≈ 5 000 tokens/s", "poids fermés",
-  "Coût API (sortie, $/M)", "2,10", "0,55 (Flash)", "20"
+  "Coût complet estimé (R&D incluse)", cout_m(6), cout_m(1), cout_m(2), cout_m(5),
+  "Inférence par H100", "n.d.", "≈ 4 000 tokens/s", "≈ 5 000 tokens/s", "poids fermés",
+  "Coût API (sortie, $/M)", "0,60 (preview)", "2,10", "0,55 (Flash)", "20"
 ) |>
   knitr::kable(format = "markdown")
 ```
 
+Nouveau depuis le 17/12 : **Mistral 5** (preview) — Flash (422 Md de
+paramètres, 24 Md actifs) score **40** sur l'indice Artificial Analysis :
+meilleur poids ouvert construit hors de Chine, 3e open-weights derrière
+Kimi K3.1 Pro (47) et DeepSeek V4.1 Flash 1214 (41) ; Nano (95 Md,
+7 Md actifs) suit à 36, à 0,48 \$ par tâche. Prix : 0,21 \$ / 0,60 \$
+par million de tokens (entrée / sortie) pour Flash. Entraînement mené
+avec NVIDIA (Nemotron Coalition). Rien n'est publié sur son calcul :
+avec 20 T de tokens en hypothèse, le comparateur donne **≈ 7 M\$**
+tout compris (2,5 – 22).
+
 À sa sortie, Artificial Analysis plaçait Large 4 devant tous les modèles
 ni américains ni chinois ; sur la version courante de l'indice, il reste
-derrière GLM 5.3 et les autres modèles chinois. Le coût complet de Large 4
+derrière GLM 5.3, les autres modèles chinois — et désormais derrière
+Mistral 5 Flash. Le coût complet de Large 4
 serait de l'ordre de **20 M\$** : 7 fois moins qu'Opus 5.5, 10 fois moins
 que GPT-6 Astra (200 M\$), mais **4 fois plus** que GLM 5.3. Côté API,
 Large 4 reste 4 fois plus cher que GLM 5.3 Flash, et les scores annoncés
@@ -386,13 +506,14 @@ audités. Indice Artificial Analysis : version courante v5.0.2, la même
 que le graphique suivant.
 :::
 
-## Large 4 dans le paysage mondial
+## Mistral dans le paysage mondial
 
 ```{r}
-#| label: fig-aa
-#| fig-cap: ""
+#| label: aa
 #| fig-asp: 0.55
-# relevé manuel sur artificialanalysis.ai (indice v5.0.2), 12/12/2026
+# relevé manuel sur artificialanalysis.ai (indice v5.0.2), 12/12/2026 ;
+# complété le 18/12/2026 avec Mistral 5 Flash et Nano, DeepSeek V4.1 Flash
+# 1214 et Amazon Ergo, d'après l'article AA du 17/12 (même indice v5.0.2)
 aa <- tibble::tribble(
   ~modele, ~organisation, ~pays, ~score, ~ouvert,
   "Claude Fable 5.2", "Anthropic", "États-Unis", 65, FALSE,
@@ -405,8 +526,11 @@ aa <- tibble::tribble(
   "Kimi K3.1 Pro", "Moonshot", "Chine", 47, TRUE,
   "MiniMax M4", "MiniMax", "Chine", 47, FALSE,
   "GLM-5.4", "Zhipu", "Chine", 42, TRUE,
+  "DeepSeek V4.1 Flash 1214", "DeepSeek", "Chine", 41, TRUE,
+  "Mistral 5 Flash", "Mistral", "Europe", 40, TRUE,
+  "Amazon Ergo", "Amazon", "États-Unis", 38, TRUE,
+  "Mistral 5 Nano", "Mistral", "Europe", 36, TRUE,
   "Grok 4.7", "xAI", "États-Unis", 35, FALSE,
-  "DeepSeek V4.1 Flash", "DeepSeek", "Chine", 32, TRUE,
   "GLM 5.3", "Zhipu", "Chine", 32, TRUE,
   "Mistral Large 4", "Mistral", "Europe", 26, TRUE
 ) |>
@@ -432,19 +556,19 @@ aa <- tibble::tribble(
     legend.position = "bottom",
     legend.direction = "horizontal") +
   labs(fill = NULL) +
-  ofce_caption(source = "Artificial Analysis, indice v5.0.2, relevé le 12/12/2026",
+  ofce_caption(source = "Artificial Analysis, indice v5.0.2 ; relevé le 12/12/2026, complété le 18/12/2026 (Mistral 5)",
                note = "* : poids ouverts, meilleur réglage de chaque modèle (max/xhigh/high). L'indice est recalibré à chaque version : ces niveaux ne se comparent pas à ceux des versions antérieures.",
-               lecture = "Large 4 est le meilleur modèle européen, mais la frontière fermée américaine garde ≈ 25 à 39 points d'avance et les meilleurs modèles ouverts sont chinois.")) |>
+               lecture = "Mistral 5 Flash est le meilleur poids ouvert construit hors de Chine, mais les meilleurs modèles ouverts restent chinois (Kimi K3.1 Pro, DeepSeek V4.1) et la frontière fermée américaine garde ≈ 25 points d'avance.")) |>
   girafy(r = -1)
 ```
 
 ## Intelligence contre coût par tâche
 
 ```{r}
-#| label: fig-aa-cout
-#| fig-cap: ""
-#| fig-asp: 0.55
-# relevé artificialanalysis.ai (payload v5.0.2), 12/12/2026
+#| label: aa-cout
+# relevé artificialanalysis.ai (payload v5.0.2), 12/12/2026 ;
+# complété le 18/12/2026 avec Mistral 5 Flash et Nano, DeepSeek V4.1 Flash
+# 1214 et Amazon Ergo, d'après l'article AA du 17/12 (même indice v5.0.2)
 aa2 <- tibble::tribble(
   ~modele, ~organisation, ~pays, ~indice, ~cout, ~ouvert,
   "Claude Fable 5.2", "Anthropic", "États-Unis", 64.8, 26.5, FALSE,
@@ -457,8 +581,11 @@ aa2 <- tibble::tribble(
   "MiniMax M4", "MiniMax", "Chine", 46.7, 1.74, FALSE,
   "Kimi K3.1 Pro", "Moonshot", "Chine", 46.6, 3.68, TRUE,
   "GLM-5.4", "Zhipu", "Chine", 41.7, 5.08, TRUE,
+  "DeepSeek V4.1 Flash 1214", "DeepSeek", "Chine", 41.0, 0.86, TRUE,
+  "Mistral 5 Flash", "Mistral", "Europe", 40.0, 0.83, TRUE,
+  "Amazon Ergo", "Amazon", "États-Unis", 38.0, 1.67, TRUE,
+  "Mistral 5 Nano", "Mistral", "Europe", 36.0, 0.48, TRUE,
   "Grok 4.7", "xAI", "États-Unis", 35.4, 12.4, FALSE,
-  "DeepSeek V4.1 Flash", "DeepSeek", "Chine", 32.4, 0.60, TRUE,
   "GLM 5.3", "Zhipu", "Chine", 31.6, 5.01, TRUE,
   "Mistral Large 4", "Mistral", "Europe", 26.1, 2.06, TRUE,
   "Qwen4 35B A3B", "Alibaba", "Chine", 24.7, 0.55, TRUE
@@ -485,7 +612,7 @@ pareto <- aa2 |>
   geom_point_interactive(size = 4, stroke = 0) +
     ggrepel::geom_text_repel(
       aes(label = etiquette,
-          fontface = if_else(modele == "Mistral Large 4",
+          fontface = if_else(str_detect(modele, "Mistral"),
                              "bold", "plain")),
       size = 3, colour = "black", hjust = 0.5,
       nudge_y = -0.05,
@@ -509,18 +636,16 @@ pareto <- aa2 |>
   labs(fill = NULL, colour = NULL, shape = NULL) +
   xlab("Indice d'intelligence Artificial Analysis (v5.0.2)") +
   ylab("Coût par tâche ($) — échelle log") +
-  ofce_caption(source = "Artificial Analysis, indice v5.0.2, relevé le 12/12/2026",
+  ofce_caption(source = "Artificial Analysis, indice v5.0.2 ; relevé le 12/12/2026, complété le 18/12/2026 (Mistral 5)",
                note = "Coût moyen pondéré par tâche de l'indice, échelle logarithmique inversée (le moins cher en haut) ; meilleure variante de chaque modèle. Ligne pointillée : frontière qualité-prix parmi les modèles affichés. Le nuage ajoute au périmètre du graphique précédent un modèle local (Qwen4 35B A3B), dont le coût affiché est celui de son API — en exécution locale, il se limite à l'électricité.",
-               lecture = "À intelligence égale, les modèles chinois coûtent plusieurs fois moins cher : DeepSeek V4.1 Flash (0,60 USD par tâche) face à Claude Fable 5.2 (26 USD). GLM 5.3 revient à ≈ 5 USD par tâche ; Qwen4 35B A3B (3 Md de paramètres actifs) tient sur un GPU grand public — en local, le coût par tâche se réduit à l'électricité.")) |>
+               lecture = "À intelligence égale, les modèles chinois coûtent plusieurs fois moins cher : DeepSeek V4.1 Flash 1214 (0,86 USD par tâche) face à Claude Fable 5.2 (26 USD). Mistral 5 Flash (0,83 USD) place l'Europe sur cette frontière ouverte ; Qwen4 35B A3B (3 Md de paramètres actifs) tient sur un GPU grand public — en local, le coût par tâche se réduit à l'électricité.")) |>
   girafy(r = -1)
 ```
 
 ## Et en mathématiques ? Le prix d'une découverte
 
 ```{r}
-#| label: fig-maths
-#| fig-cap: ""
-#| fig-asp: 0.55
+#| label: maths
 # coûts de calcul des résultats mathématiques récents
 # (Excel du projet, feuille Résultats IA ; skip = 12 lignes d'en-tête)
 maths <- readxl::read_excel("Coût d'entraînement comparateur de modèles.xlsx",
@@ -587,7 +712,7 @@ mm_long <- bind_rows(
 (ggplot(mm_long) +
   aes(x = log10(bas), xmin = log10(bas), xmax = log10(haut), y = etiquette,
       colour = serie, tooltip = infobulle, data_id = etiquette) +
-  geom_pointrange_interactive(linewidth = 0.5, size = 0.4) +
+  geom_pointrange_interactive(linewidth = 0.5, size = 0.8) +
   scale_x_continuous(
     breaks = log10(c(0.1, 1, 10, 100, 1000, 10000)),
     labels = c("100 $", "1 k$", "10 k$", "100 k$", "1 M$", "10 M$"),
@@ -596,8 +721,8 @@ mm_long <- bind_rows(
                         breaks = log10(c(1/1440, 1/24, 1, 10, 30.44)),
                         labels = c("1 min", "1 h", "1 jour", "10 jours", "1 mois"),
                         name = "En temps de Jean Zay 4")) +
-  scale_colour_manual(values = c(`estimation (au tarif API)` = ii[1],
-                                 `coût rapporté (labo, presse)` = ii[2])) +
+  scale_colour_manual(values = c(`estimation (au tarif API)` = redish,
+                                 `coût rapporté (labo, presse)` = bluish)) +
   theme_ofce(
     axis.text.y = element_marquee(vjust = 0.5)) +
   theme(
@@ -708,15 +833,177 @@ raccordement RTE et du financement.
 :::
 :::
 
+## Les projections RTE : une révision en forte hausse {.smaller}
+
+::: {.columns}
+::: {.column width="75%"}
+
+```{r}
+#| label: rte-trajectoires
+#| fig-asp: 0.7
+rte_traj <- tribble(
+  ~serie, ~annee, ~twh,
+  "médiane — déc. 2026", 2030, 15,
+  "médiane — déc. 2026", 2040, 41,
+  "médiane — déc. 2026", 2050, 50,
+  "sobriété — déc. 2026", 2030, 11,
+  "sobriété — déc. 2026", 2040, 32,
+  "sobriété — déc. 2026", 2050, 35,
+  "réind. — déc. 2026", 2030, 21,
+  "réind. — déc. 2026", 2040, 54,
+  "réind. — déc. 2026", 2050, 75,
+  "BP 2025 — rapide", 2030, 15,
+  "BP 2025 — rapide", 2035, 32,
+  "BP 2025 — lente", 2030, 10,
+  "BP 2025 — lente", 2035, 21) |>
+  mutate(infobulle = str_c("<b>", serie, "</b> (", annee, ")<br>",
+                           fmt_val(twh), " TWh"),
+         serie = factor(serie, levels = c("médiane — déc. 2026", "sobriété — déc. 2026",
+                                          "réind. — déc. 2026", "BP 2025 — rapide", "BP 2025 — lente")),
+         doc = if_else(str_detect(serie, "BP 2025"), "BP 2025", "déc. 2026"))
+fin <- rte_traj |> group_by(serie) |> slice_max(annee, n = 1)
+histo <- tibble(annee = 2024, twh = 4.5,
+                infobulle = "<b>2024</b> : 4 à 5 TWh<br>≈ 1 % de la consommation française")
+
+(ggplot(rte_traj) +
+    theme_ofce(
+      base_size = 18,
+      legend.position = "bottom",
+      legend.direction = "horizontal") +
+    aes(x = annee, y = twh, color = serie, linetype = doc, group = serie,
+        tooltip = infobulle, data_id = serie) +
+    geom_line_interactive(linewidth = 0.7) +
+    geom_point_interactive(size = 1.9, stroke = 0) +
+    geom_point_interactive(data = histo, inherit.aes = FALSE,
+                           aes(x = annee, y = twh, tooltip = infobulle),
+                           color = "black", size = 2.2, stroke = 0) +
+    geom_text(data = fin, aes(label = as.character(twh)),
+              hjust = -0.35, size = 2.6, show.legend = FALSE) +
+    scale_colour_manual(values = c("médiane — déc. 2026" = "#B42400",
+                                   "sobriété — déc. 2026" = "#1D7F8C",
+                                   "réind. — déc. 2026" = "#E39A14",
+                                   "BP 2025 — rapide" = "#8A8790",
+                                   "BP 2025 — lente" = "#B4B1B8")) +
+    scale_linetype_manual(values = c(`BP 2025` = "22", `déc. 2026` = "solid"), guide = "none") +
+    guides(color = guide_legend(nrow = 2, byrow = TRUE)) +
+    labs(color = NULL) +
+    scale_x_continuous(breaks = c(2024, 2030, 2035, 2040, 2045, 2050),
+                       expand = expansion(mult = c(0.03, 0.08))) +
+    scale_y_continuous(labels = ~ str_c(.x, " TWh"), breaks = seq(0, 75, 25),
+                       expand = expansion(mult = c(0, 0.06))) +
+    xlab(NULL) + ylab(NULL) +
+    ofce_caption(source = "RTE, Bilan prévisionnel 2025-2035, « La consommation d'électricité » (déc. 2025) ; « Actualisation des Futurs énergétiques — point d'étape » (déc. 2026)",
+                 note = "Consommation des centres de données sur sites dédiés (réseau de transport et de distribution). En pointillés : Bilan prévisionnel 2025 (trajectoires de décarbonation rapide et lente, selon un taux de concrétisation des projets de 60 % ou 30 %). Point noir : consommation 2024 (4 à 5 TWh).",
+                 lecture = "Les hypothèses hautes du Bilan prévisionnel 2025 deviennent la médiane de décembre 2026 : 15 TWh en 2030, 50 TWh en 2050, contre ≈ 5 TWh anticipés en 2050 dans l'édition de 2021 des Futurs énergétiques.")) |>
+  girafy(r = -1)
+```
+
+:::
+::: {.column width="25%"}
+
+En 2021, RTE projetait ≈ **5 TWh** de centres de données
+en 2050. En décembre 2026 : **35 à 75 TWh**,
+jusqu'à **15 fois plus**.
+
+La révision de décembre 2026 fait des hypothèses hautes
+du Bilan prévisionnel 2025 la nouvelle **médiane** :
+15 TWh en 2030 (10–15 TWh dans le BP 2025),
+41 TWh en 2040, 50 TWh en 2050.
+
+À tous les usages, les besoins électriques sont
+rehaussés de **+130 à 170 TWh** à 2050 ;
+les centres de données y contribuent pour beaucoup.
+
+≈ **4,5 GW** de grands centres attendus en service
+fin 2030 (sites fast-track), avec un taux d'utilisation
+de la puissance de **20 à 25 %**.
+
+:::
+:::
+
+## Annonces contre réalisations : la file d'attente {.smaller}
+
+::: {.columns}
+::: {.column width="75%"}
+
+```{r}
+#| label: rte-file
+#| fig-asp: 0.7
+file_rte <- tribble(
+  ~etiquette, ~gw, ~type, ~infobulle,
+  "fin 2024", 5, "réservé",
+    "<b>fin 2024</b> : ≈ 5 GW réservés<br>≈ 40 projets",
+  "mai 2026", 18, "réservé",
+    "<b>mai 2026</b> : ≈ 18 GW réservés<br>≈ 80 projets",
+  "oct. 2026", 21, "réservé",
+    "<b>oct. 2026</b> : ≈ 21 GW réservés<br>(The Shift Project)",
+  "demandes", 28.6, "demandé",
+    "<b>demandes de la filière</b><br>28,6 GW, dont une partie seulement<br>d'engagements fermes",
+  "tous projets", 33, "demandé",
+    "<b>tous projets confondus</b><br>≈ 33 GW de projets industriels,<br>datacenters compris",
+  "H. médianne 12/26  \nfin 2030", 15, "raccordé",
+    "<b>hypothèse médiane RTE</b><br>≈ 15 GW de grands centres en service (transport + distribution)<br>fin 2030 (utilisation 20–25 %)") |>
+  mutate(etiquette = factor(etiquette, levels = etiquette)) |>
+  mutate(lab = str_replace(formatC(gw, format = "f", digits = 1,
+                                   decimal.mark = ","), ",0$", ""))
+
+(ggplot(file_rte) +
+  aes(x = etiquette, y = gw, fill = type, tooltip = infobulle, data_id = etiquette) +
+  geom_col_interactive(width = 0.65, show.legend = FALSE) +
+  geom_marquee(
+    aes(label = str_c(lab, "GW"), fill = NULL),
+    position = position_stack(0.975), color = "white", 
+    vjust = 1,
+    size = 12, size.unit = "pt",
+    show.legend = FALSE) +
+  theme_ofce(base_size = 18) +
+  scale_fill_manual(values = c(réservé = "#1D7F8C",
+                               demandé = "#B4B1B8",
+                               raccordé = "#B42400")) +
+  scale_y_continuous(
+    labels = ~ str_c(.x, " GW"),
+    expand = expansion(mult = c(0, 0.08)),
+    sec.axis = sec_axis(
+      transform = ~.x*24*365*0.25/1000,
+      labels = \(.x) str_c(.x, " TWh"))) +
+  xlab(NULL) + ylab(NULL) +
+  ofce_caption(source = "RTE (réservations et demandes de raccordement) ; The Shift Project (oct. 2026) ; Banque des Territoires ; Les Énergies Renouvelables",
+               note = "Puissances de raccordement réservées ou demandées, non comparables entre elles (engagements fermes vs intentions) ; la barre rouge est une puissance attendue en service, en hypothèse médiane.")) |>
+  girafy(r = -1)
+```
+
+:::
+::: {.column width="25%"}
+
+{{< fa warning >}} **Une réservation n'est pas une consommation** :
+les sites raccordés depuis 2–3 ans ne soutirent que
+**~20 %** de la puissance demandée + projets
+« fantômes » et jeux concurrentiels
+
+Les délais : **3 à 7 ans** pour raccorder un datacenter,
+jusqu'à **9 ans en Île-de-France** — (7 GW en attente, 1,2 GW conventionnés).
+
+21 GW (réservés, octobre 2026) **≈ 185 TWh** (74 TWh à 40% de charge),
+soit 40%  de la conso. française !
+
+
+{{< fa arrow-right >}} premier prêt, premier servi
+
+{{< fa arrow-right >}} fast-track 400 kV
+
+{{< fa arrow-right >}} depuis mi-2025, la CRE peut réduire les puissances sous-utilisées
+
+:::
+:::
+
 ## Le Shift Project : la question de l'électricité {.smaller}
 
 ::: {.columns}
-::: {.column width="58%"}
+::: {.column width="75%"}
 
 ```{r}
-#| label: fig-shift
-#| fig-cap: "Consommation électrique des data centers en France : trois scénarios du Shift Project"
-#| fig-asp: 0.8
+#| label: shift
+#| fig-asp: 0.7
 shift <- tribble(
   ~scenario, ~annee, ~twh,
   "Cible SNBC 3", 2035, 26,
@@ -737,20 +1024,22 @@ shift <- tribble(
 (ggplot(shift) +
   aes(x = libelle, y = twh, fill = scenario, tooltip = infobulle, data_id = scenario) +
   geom_col_interactive(width = 0.6, show.legend = FALSE) +
-  geom_text(aes(label = as.character(twh)), vjust = -0.5, size = 2.8, show.legend = FALSE) +
+  geom_marquee(
+    aes(label = str_c(as.character(twh), " TWh"), fill = NULL),
+    position = position_stack(0.975), vjust = 1, color = "white",
+    vjust = -0.5, size = 12, size.unit = "pt", show.legend = FALSE) +
   facet_wrap(~annee) +
-  theme_ofce() +
+  theme_ofce(base_size = 18) +
   scale_fill_manual(values = unname(ife_palette_seq(3))) +
   scale_y_continuous(labels = ~ str_c(.x, " TWh"), expand = expansion(mult = c(0.05, 0.08))) +
   xlab(NULL) + ylab(NULL) +
   ofce_caption(source = "The Shift Project, « IA, données, calcul » (octobre 2025) et « Déploiement actuel et à venir des centres de données en France » (novembre 2026)",
-               note = "Scénarios différenciés par le taux de concrétisation des réservations RTE (cible : 15 %, tendanciel bas : 30 %, haut : 60 %).",
-               lecture = "En 2035, de 4,7 % (cible) à 13,6 % (tendanciel haut) de la consommation électrique française (≈ 450 TWh aujourd'hui), contre ≈ 2 %.")) |>
+               note = "Scénarios différenciés par le taux de concrétisation des réservations RTE (cible : 15 %, tendanciel bas : 30 %, haut : 60 %).")) |>
   girafy(r = -1)
 ```
 
 :::
-::: {.column width="40%"}
+::: {.column width="25%"}
 
 Réservations de puissance auprès de RTE :
 **5 GW fin 2024 → 21 GW en octobre 2026**,
@@ -763,12 +1052,80 @@ en 2030 au lieu de −30 %.
 
 En cas d'électrification forte et de renouvelables limités,
 le déficit électrique atteindrait **≈ 8 TWh en 2035** :
-l'arbitrage se fera contre les autres usages.
+l'arbitrage se fera contre les autres usages (la conso total en France est d'approx. 450 TWh).
 
 :::
 :::
 
-## Et demain ? Le pipeline français
+## L'Europe : le même embouteillage électrique {.smaller}
+
+::: {.columns}
+::: {.column width="75%"}
+
+```{r}
+#| label: europe-file
+#| fig-asp: 0.72
+euro <- tribble(
+  ~pays, ~part, ~gw, ~infobulle,
+  "Danemark", "dont centres de données", 14,
+    "<b>Danemark</b> — 14 GW de centres de données<br>60 GW demandés pour une pointe ≈ 7 GW<br>nouveaux raccordements suspendus",
+  "Danemark", "autres demandes", 46,
+    "<b>Danemark</b> — autres demandes : 46 GW",
+  "Royaume-Uni", "autres demandes", 50,
+    "<b>Royaume-Uni</b> — ≈ 50 GW en file d'attente",
+  "Pays-Bas", "autres demandes", 38,
+    "<b>Pays-Bas</b> — 212 demandes, ≈ 38 GW<br>(TenneT, février 2026)",
+  "France", "dont centres de données", 21,
+    "<b>France</b> — 21 GW réservés aux centres<br>de données (oct. 2026)",
+  "France", "autres demandes", 12,
+    "<b>France</b> — autres projets : 12 GW<br>(33 GW tous projets confondus)") |>
+  mutate(pays = factor(pays, levels = c("Danemark", "Royaume-Uni", "Pays-Bas", "France")))
+tot <- euro |> group_by(pays) |> summarise(total = sum(gw), .groups = "drop")
+
+(ggplot(euro) +
+  aes(x = pays, y = gw, fill = part, tooltip = infobulle, data_id = pays) +
+  geom_col_interactive(width = 0.65) +
+  geom_marquee(
+    data = tot, inherit.aes = FALSE,
+    aes(x = pays, y = total - 3, 
+        label = str_c(as.character(total), " GW")),
+    vjust = 1, size = 12, size.unit = "pt",
+    color = "white") +
+    theme_ofce(
+      base_size = 18,
+      legend.position = "bottom",
+      legend.direction = "horizontal") +
+    scale_fill_manual(
+      name = NULL,
+      values = c(`dont centres de données` = "#B42400",
+                 `autres demandes` = "#B4B1B8")) +
+    scale_y_continuous(labels = ~ str_c(.x, " GW"),
+                       expand = expansion(mult = c(0, 0.08))) +
+    xlab(NULL) + ylab(NULL) +
+    ofce_caption(source = "Energinet ; TenneT ; presse : S&P Global, The Next Web, Tom's Hardware ; RTE ; Commission européenne",
+               note = "Demandes de raccordement tous usages, dates et périmètres différents selon les pays ; la part des centres de données n'est disponible que pour le Danemark (14 GW) et la France (21 GW réservés).",
+               lecture = "Le Danemark reçoit autant de demandes que sa pointe électrique multipliée par 8 : partout en Europe, la file d'attente dépasse les capacités du système.")) |>
+  girafy(r = -1)
+```
+
+:::
+::: {.column width="25%"}
+
+- **Danemark** : 60 GW de demandes (dont 14 GW de
+  datacenters) pour une pointe de ≈ 7 GW — Energinet
+  a suspendu les nouveaux raccordements
+- **Norvège** : moratoire sur les nouvelles demandes
+  depuis début novembre 2026
+- **Royaume-Uni** : ≈ 50 GW en file d'attente
+- **Pays-Bas** : TenneT, 212 demandes pour ≈ 38 GW
+  (février 2026)
+- **France** : 33 GW tous projets, dont 21 GW réservés
+  aux centres de données
+
+:::
+:::
+
+## Le "pipeline" français
 
 - **Bruyères-le-Châtel (Mistral/Eclairion)** : phase 1 de 44 MW et 13 800 GB300,
   830 M$ de dette levés en mars 2026 ; cible de 1,4 GW avant 2030
@@ -776,7 +1133,6 @@ l'arbitrage se fera contre les autres usages.
 - **Sesterce** : plan de 1,5 GW à 2030, détaillé plus haut
 - **Sommet IA de février 2025** : 109 Md€ annoncés (MGX 30–50, Brookfield 20,
   Bpifrance 10, Microsoft 4, Iliad-Orange-Thales 3, AWS 1,2)
-- **RTE** : 21 GW de réservations de puissance en octobre 2026 (contre 5 GW fin 2024)
 - Côté public : exascale européen « Alice Recoque » (GENCI/CEA, puces AMD),
   candidature française aux « AI gigafactories » de l'UE
 
@@ -824,13 +1180,27 @@ h100_h <- g$total_tokens / 5000 / 3600
   [concertation publique (La Fibre)](https://lafibre.info/datacenter/datacenter-de-1400-mw-pour-lintelligence-artificielle/) ;
   [France 3 Paris Île-de-France](https://france3-regions.franceinfo.fr/paris-ile-de-france/c-est-10-a-15-fois-plus-gros-qu-un-data-center-classique-la-contestation-s-organise-contre-un-gigantesque-projet-de-centre-de-donnees-pour-l-ia-3407471.html) ;
   [Basta !](https://basta.media/hors-norme-gigantesque-projet-campus-IA-relance-lutte-contre-data-centers)
-- [The Shift Project — « Déploiement actuel et à venir des centres de données en France » (novembre 2026)](https://theshiftproject.org/) ;
+- [The Shift Project — « IA, données, calcul » (octobre 2025) et « Déploiement actuel et à venir des centres de données en France » (novembre 2026)](https://theshiftproject.org/) ;
   [lecture des scénarios (Pilotable.fr)](https://pilotable.fr/centres-donnees-scenarios-shift-project/) ;
   [Tecsol Quotidien](https://tecsol-quotidien.fr/data-centers-leur-consommation-electrique-pourrait-atteindre-celle-de-toute-lindustrie-francaise-en-2050/)
+- RTE — [Bilan prévisionnel 2025-2035, chapitre « La consommation d'électricité »](https://www.rte-france.com/analyses-etalons/bilan-previsionnel/) (déc. 2025) ;
+  « Actualisation des Futurs énergétiques — point d'étape » (déc. 2026) :
+  trajectoires des centres de données sur sites dédiés
+- File d'attente et raccordement : [Banque des Territoires](https://www.banquedesterritoires.fr/data-centers-le-reseau-electrique-francais-peut-il-suivre-la-ruee-vers-lia) ;
+  [Sia Partners](https://www.sia-partners.com/system/files/document_download/file/2026-05/Les%20data%20centers%2C%20r%C3%A9v%C3%A9lateurs%20des%20tensions%20du%20num%C3%A9rique-vf.pdf) ;
+  CRE (réduction des puissances sous-utilisées, fast-track 400 kV) ;
+  délais : [Techniques de l'Ingénieur](https://www.techniques-ingenieur.fr/actualite/articles/les-operateurs-de-datacenters-font-face-a-des-delais-de-raccordement-qui-sallongent-156141/), [Clubic](https://www.clubic.com/actualite-641794-pourquoi-faut-il-jusqu-a-neuf-ans-pour-raccorder-un-data-center-en-ile-de-france.html)
+- Europe : [S&P Global](https://www.spglobal.com/energy/en/news-research/latest-news/electric-power/112726-europes-data-center-demand-tests-grid-limit-drives-new-approaches-experts) ;
+  [The Next Web](https://thenextweb.com/news/denmark-data-centre-grid-pause-ai-energy) et [Tom's Hardware](https://www.tomshardware.com/tech-industry/artificial-intelligence/denmark-presses-pause-on-new-data-center-grid-connections-as-total-requests-hit-60-gw-nordic-nation-is-the-latest-to-put-the-brakes-on-ai-buildouts) (Danemark) ;
+  [Environment Energy Leader](https://www.environmentenergyleader.com/articles/45054-europe-has-power-to-spare-but-not-the-wires-to-move-it)
 - Tech-insider (109 Md€, Mistral 830 M$) ; SDxCentral (Fluidstack) ; Interface (AI gigafactories) ;
   DCmag et Le Journal des Entreprises (plan Sesterce) ; DCPulse (Bosquel)
 - [Artificial Analysis](https://artificialanalysis.ai/articles/mistral-large-4-france-ai)
-  (indice d'intelligence, Mistral Large 4) ; [Fortune](https://fortune.com/2026/10/29/mistral-releases-new-model-large-4-and-claims-top-open-model-for-agentic-coding-and-cyber-defense/)
+  (indice d'intelligence, Mistral Large 4) ;
+  [AA — Mistral 5 Flash et Nano](https://artificialanalysis.ai/articles/mistral-5-flash-and-nano)
+  (sortie de Mistral 5, 17/12/2026) ;
+  [Mistral — annonce Mistral 5](https://mistral.ai/news/mistral-5) (preview, prix) ;
+  [Fortune](https://fortune.com/2026/10/29/mistral-releases-new-model-large-4-and-claims-top-open-model-for-agentic-coding-and-cyber-defense/)
   (Large 4 en poids ouverts) ; [docs Mistral](https://docs.mistral.ai/inference/pricing) (tarifs API) ;
   [kingy.ai — tests Vals](https://kingy.ai/blog/mistral-large-4-specs-benchmarks-pricing/) (Terminal-Bench indépendant) ;
   comparateur de modèles (fichier Excel du projet, feuilles Comparateur,
