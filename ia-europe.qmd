@@ -5,6 +5,7 @@ author: "Xavier Timbeau"
 author-footer: "[xtimbeau.github.io/ia](https://xtimbeau.github.io/ia)"
 date: 2026-12-14
 date-modified: now
+toc-depth: 1
 format:
   pres-revealjs:
     logo: www/cournot.png
@@ -15,6 +16,9 @@ resources:
   - www/
   - ai-zones.html
   - ai-zones_files/
+editor: 
+  markdown: 
+    wrap: 72
 ---
 
 ```{r setup}
@@ -25,30 +29,77 @@ aujourdhui <- format(Sys.Date(), "%d/%m/%Y")
 options(ofce.base_size = 13.5)
 ```
 
+# Les 4 piliers de l'IA
+
+## Centres de calcul, énergie, puces, logiciel
+
+<br>
+
+Les applications de l'IA sont spectaculaires. Elles deviennent un enjeu
+scientifique, technologique, culturle et économique majeur. La plupart
+des acteurs à la frontière sont aux Etats-Unis. Dand ce travail en
+cours, on cartographie quelques éléments des 4 piliers, quantifiables au
+risque de passer à côté d'éléments importants.
+
+Pour se positionner dans la course à l'IA, la France et l'Europe doivent
+résoudre 4 difficultés :
+
+
+## 1. Centres de calcul
+
+<br>
+
+Passer à l'échelle dans l'investissement en centres de calcul pour l'IA. C'est une des conditions pour pouvoir entraîner et servir des modèles d'IA sans risquer de se faire couper, limiter ou contrôler l'accès aux ressources de calcul. 
+
+## 2. Capacité électrique
+
+<br>
+
+En conséquence du 1. investir dans une capacité électrique importante, ce qui ajoute au problème du financement du 1., augmente le problème d'acceptation de infrastructures et forme un problème de planification (combien investir, avec quels capitaux, pour quels usages, à quels prix, dans quelles technologies, pour quels acteurs ?)
+
+## 3. Le logiciel
+
+<br>
+
+Une ingéniérie logicielle. Les modèles frontières américains sont en lien direct avec la disponibilité d'une importante puissance de calcul, ce qui en fait la performance mais aussi le coût. L'approche sobre réduit considérablement le coût, et, jusqu'à maintenant, a permis de limiter le retard de quelques mois en matière de performance. 
+
+Cependant, le développement de modèles par des modèles peut provoquer une accélération qui augmentera l'écart entre les modèles frontières à force brute et les modèles sobres. Les restrictions à l'usage qu'Anthropic semble avoir implémenté dans les dernières versions de ces modèles (5.6)  De cette course émergera la possibilité d'un monopole américain ou pas. L'Europe apparaît en retard mais les avancées récentes de Mistral (Mistral 5, développé dans le projet de Nvidia Nemotron) montrent que la course n'est pas perdue.
+
+## 4. Les puces
+
+<br>
+
+Une ingénérie matérielle. Aujourd'hui la part de marché de Nvidia dans le calcul IA est de l'ordre de 80% (Epoch AI). Les Etat-Unis sont dasn une stratégie de limitation des exportations et du contrôle des usages qui passera peut être demain par des utilisations administrées des puces Nvidia (ce qui changerait le modèle économique de Nvidia et permettrait/obligerait des *backdoor* et des *killswitch* dans les prochaines générations de puces).
+
+Les concurrents restent assez limités et surtout portés par des géants américains (Google et Amazon notamment). La Chine investit probablement massivement (d'après Jesen Huang, qui plaide pour l'absence de restriction à l'exportation).
+
+L'Europe est particulièrement en retard (ASML, qui fournit la lithograhie nécessaire pour la fabrication des puces n'a en 2026 aucun client européen).
+
+A long terme, cette dépendance peut être considérable, 
+
+# Capital, énergie, puissance électrique
+
 ## Trois écarts, une même histoire
 
-::: {.columns}
+::::: columns
 ::: {.column width="48%"}
-
 - **Calcul installé** : 14,7 millions d'équivalents H100 aux États-Unis,
   296 000 dans toute l'Europe — soit **2 %**
-- **Électricité** : 13,4 GW pour l'IA américaine,
-  0,27 GW en Europe — soit **2 %**
-- **Capital** : 507 Md$ investis aux États-Unis,
-  10 Md$ en Europe — soit **2 %**
-
+- **Électricité** : 13,4 GW pour l'IA américaine, 0,27 GW en Europe —
+  soit **2 %**
+- **Capital** : 507 Md\$ investis aux États-Unis, 10 Md\$ en Europe —
+  soit **2 %**
 :::
-::: {.column width="48%"}
 
-Un seul centre américain, *Colossus 2* (xAI/SpaceX, Memphis),
-pèse **1,5 million d'équivalents H100** :
-**cinq fois toute l'Europe**, **28 fois toute la France**.
+::: {.column width="48%"}
+Un seul centre américain, *Colossus 2* (xAI/SpaceX, Memphis), pèse **1,5
+million d'équivalents H100** : **cinq fois toute l'Europe**, **28 fois
+toute la France**.
 
 La Malaisie — qui héberge les centres de ByteDance et des opérateurs
 américains — compte **cinq fois plus** de GPU que l'Europe entière.
-
 :::
-:::
+:::::
 
 ## Capacité, puissance et capital des grands centres IA
 
@@ -335,31 +386,30 @@ p_fr <- ggplot(fr_inset, aes(x, y, tooltip = infobulle)) +
   girafy(r = -1)
 ```
 
+# Les puces
+
 ## Qu'est-ce qu'un GPU ? Le H100, unité de mesure
 
-::: {.columns}
+::::: columns
 ::: {.column width="48%"}
-
 **NVIDIA H100 SXM (2022)**, la référence comparée par Epoch AI :
 
 - **80 Go** de mémoire (HBM3)
 - **700 W** de puissance électrique
 - 33 TFLOP/s en FP64, **989 TFLOP/s** en calcul tenseur BF16
-- ~34 000 $ l'unité
+- \~34 000 \$ l'unité
 - 4 H100 par nœud DGX H100, 16 par armoire
 
-8 armoires = 128 GPU = 100 kW = 2 millions de cœurs CUDA ;
-Jean Zay 4 (Orsay) ≈ 16 fois cette photo, soit ≈ 1,5 MW.
-
+8 armoires = 128 GPU = 100 kW = 2 millions de cœurs CUDA ; Jean Zay 4
+(Orsay) ≈ 16 fois cette photo, soit ≈ 1,5 MW.
 :::
-::: {.column width="48%"}
 
+::: {.column width="48%"}
 ![](www/datacenter.png){width="95%"}
 
 Sur la photo : 8 armoires DGX, 128 GPU.
-
 :::
-:::
+:::::
 
 ## De l'A100 au GB300
 
@@ -375,35 +425,36 @@ d$gpu |>
   knitr::kable(format = "markdown")
 ```
 
-Le H200, le B200, le GB300 font mieux ; l'A100 moins.
-Le H100 reste la base de comparaison : rien ne l'enterre,
-aucun concurrent n'est dominant sur tous les usages.
+Le H200, le B200, le GB300 font mieux ; l'A100 moins. Le H100 reste la
+base de comparaison : rien ne l'enterre, aucun concurrent n'est dominant
+sur tous les usages.
 
 ## Jean Zay 4 : le « carreau » français (IDRIS, Orsay) {.smaller}
 
-::: {.columns}
+::::: columns
 ::: {.column width="48%"}
-
 - **4e extension (juillet 2024, inaugurée en mai 2025)** : 1 456 H100
   sur BullSequana XH3000 (Eviden) ; puissance crête **125,9 PFlop/s**,
   la machine française la plus puissante
-- Machine complète : 1 456 H100, 416 A100, 1 832 V100,
-  ≈ **1 800 éq. H100** — le « carreau » du graphique précédent page 5
+- Machine complète : 1 456 H100, 416 A100, 1 832 V100, ≈ **1 800 éq.
+  H100** — le « carreau » du graphique précédent page 5
 - **Coût de l'extension : 40 M€** (France 2030, via GENCI), soit
-  l'équivalent de tout ce qui avait été investi sur la machine depuis 2019
+  l'équivalent de tout ce qui avait été investi sur la machine depuis
+  2019
 - **Consommation** : ≈ 1,4 à 2 MW (estimations ; 470 kW au repos) ;
   facture d'électricité 2,5 à 4,5 M€ par an
 - Chaleur récupérée depuis fin 2023 pour chauffer le plateau de Saclay
   (≈ 6,5 GWh par an, 1 500 logements neufs)
-
 :::
+
 ::: {.column width="48%"}
+<video loop muted autoplay playsinline data-autoplay src="www/jz4-loop.mp4" style="width:70%">
 
-<video loop muted autoplay playsinline data-autoplay
-       src="www/jz4-loop.mp4" style="width:70%"></video>
+</video>
 
-Extrait de la
-[vidéo « Jean Zay 4 »](https://lejournal.cnrs.fr/videos/jean-zay-4-supercalculateur-le-plus-puissant-de-france), © CNRS 2025, Julien Moro.
+Extrait de la [vidéo « Jean Zay 4
+»](https://lejournal.cnrs.fr/videos/jean-zay-4-supercalculateur-le-plus-puissant-de-france),
+© CNRS 2025, Julien Moro.
 
 ```{r}
 #| echo: false
@@ -411,16 +462,17 @@ if (file.exists("www/jeanzay.png")) {
   knitr::asis_output('![](www/jeanzay.png){width="70%"}\n\nLe bâtiment de l\'IDRIS, Orsay.')
 }
 ```
-
 :::
-:::
+:::::
 
 ::: {.callout-note appearance="minimal"}
 La consommation n'est pas publiée sur le site officiel de l'IDRIS :
-fourchettes d'après la presse et des présentations de l'IDRIS.
-Mise à l'échelle : Colossus 2 ≈ 810 Jean Zay 4 ; la France entière
-(53 000 éq. H100) ≈ 30 Jean Zay 4.
+fourchettes d'après la presse et des présentations de l'IDRIS. Mise à
+l'échelle : Colossus 2 ≈ 810 Jean Zay 4 ; la France entière (53 000 éq.
+H100) ≈ 30 Jean Zay 4.
 :::
+
+# Le logiciel
 
 ## GLM 5.3 en équivalents H100
 
@@ -438,12 +490,13 @@ tibble::tribble(
   knitr::kable(format = "markdown", col.names = c("GLM 5.3 (Zhipu/Z.ai, août 2026)", "En équivalents H100"))
 ```
 
-À ces rythmes, le plus grand centre américain (Colossus 2, 1,5 M éq. H100)
-pourrait servir en théorie ≈ 200 millions de conversations simultanées.
+À ces rythmes, le plus grand centre américain (Colossus 2, 1,5 M éq.
+H100) pourrait servir en théorie ≈ 200 millions de conversations
+simultanées.
 
-::: {.callout-note  appearance="minimal"}
-**Hypothèses** : GPU à 40 % de leur calcul de pointe (MFU), 30 tokens/s par utilisateur,
-2 opérations par paramètre actif et par token généré.
+::: {.callout-note appearance="minimal"}
+**Hypothèses** : GPU à 40 % de leur calcul de pointe (MFU), 30 tokens/s
+par utilisateur, 2 opérations par paramètre actif et par token généré.
 :::
 
 ## Et Mistral ? De Large 4 à Mistral 5 {.smaller}
@@ -481,30 +534,31 @@ tibble::tribble(
 ```
 
 Nouveau depuis le 17/12 : **Mistral 5** (preview) — Flash (422 Md de
-paramètres, 24 Md actifs) score **40** sur l'indice Artificial Analysis :
-meilleur poids ouvert construit hors de Chine, 3e open-weights derrière
-Kimi K3.1 Pro (47) et DeepSeek V4.1 Flash 1214 (41) ; Nano (95 Md,
-7 Md actifs) suit à 36, à 0,48 \$ par tâche. Prix : 0,21 \$ / 0,60 \$
-par million de tokens (entrée / sortie) pour Flash. Entraînement mené
+paramètres, 24 Md actifs) score **40** sur l'indice Artificial Analysis
+: meilleur poids ouvert construit hors de Chine, 3e open-weights
+derrière Kimi K3.1 Pro (47) et DeepSeek V4.1 Flash 1214 (41) ; Nano (95
+Md, 7 Md actifs) suit à 36, à 0,48 \$ par tâche. Prix : 0,21 \$ / 0,60
+\$ par million de tokens (entrée / sortie) pour Flash. Entraînement mené
 avec NVIDIA (Nemotron Coalition). Rien n'est publié sur son calcul :
-avec 20 T de tokens en hypothèse, le comparateur donne **≈ 7 M\$**
-tout compris (2,5 – 22).
+avec 20 T de tokens en hypothèse, le comparateur donne **≈ 7 M\$** tout
+compris (2,5 – 22).
 
 À sa sortie, Artificial Analysis plaçait Large 4 devant tous les modèles
 ni américains ni chinois ; sur la version courante de l'indice, il reste
 derrière GLM 5.3, les autres modèles chinois — et désormais derrière
-Mistral 5 Flash. Le coût complet de Large 4
-serait de l'ordre de **20 M\$** : 7 fois moins qu'Opus 5.5, 10 fois moins
-que GPT-6 Astra (200 M\$), mais **4 fois plus** que GLM 5.3. Côté API,
-Large 4 reste 4 fois plus cher que GLM 5.3 Flash, et les scores annoncés
-sont discutés : Terminal-Bench 4 à **41 % côté Mistral, 23 % dans les
-tests indépendants** (Vals).
+Mistral 5 Flash. Le coût complet de Large 4 serait de l'ordre de **20
+M\$** : 7 fois moins qu'Opus 5.5, 10 fois moins que GPT-6 Astra (200
+M\$), mais **4 fois plus** que GLM 5.3. Côté API, Large 4 reste 4 fois
+plus cher que GLM 5.3 Flash, et les scores annoncés sont discutés :
+Terminal-Bench 4 à **41 % côté Mistral, 23 % dans les tests
+indépendants** (Vals).
 
-::: {.callout-note  appearance="minimal"}
-Coûts d'après le comparateur de modèles sur github.com/xtimbeau/ia : FLOP = 6 × paramètres actifs × tokens ; 2,5 PFLOP/s par Blackwell, MFU 30 %, 3 USD par heure-GPU,
-× 2 pour la R&D ; fourchettes avec facteur d'incertitude ; chiffres non
-audités. Indice Artificial Analysis : version courante v5.0.2, la même
-que le graphique suivant.
+::: {.callout-note appearance="minimal"}
+Coûts d'après le comparateur de modèles sur github.com/xtimbeau/ia :
+FLOP = 6 × paramètres actifs × tokens ; 2,5 PFLOP/s par Blackwell, MFU
+30 %, 3 USD par heure-GPU, × 2 pour la R&D ; fourchettes avec facteur
+d'incertitude ; chiffres non audités. Indice Artificial Analysis :
+version courante v5.0.2, la même que le graphique suivant.
 :::
 
 ## Mistral dans le paysage mondial
@@ -743,14 +797,14 @@ mm_long <- bind_rows(
   girafy(r = -1)
 ```
 
+# Un focus France
 
 ## La France aujourd'hui
 
-::: {.columns}
+::::: columns
 ::: {.column width="55%"}
-
 | Site | Opérateur | GPU |
-|---|---|---|
+|------------------------|------------------------|------------------------|
 | Jean Zay 4 (ext. 2024) | GENCI/CNRS-IDRIS | 1 456 H100, 416 A100, 1 832 V100 (≈ 1.8k éq.) |
 | Nabuchodonosor (2023) | Scaleway (Iliad) | ≈ 1k H100 |
 | Sesterce, phase 2 | Sesterce | ≈ 41k H100, 6.1k H200 |
@@ -758,87 +812,95 @@ mm_long <- bind_rows(
 | Bruyères-le-Châtel | Mistral AI | ≈ 35k (105k en FP4) éq. H100 (B300, 44 MW) |
 
 Parcs publics et clouds (OVHcloud, AWS, Azure…) non chiffrés en plus.
-
 :::
-::: {.column width="43%"}
 
+::: {.column width="43%"}
 **≈ 53 000 équivalents H100** en France, tous sites confondus, soit :
 
 - **0,4 %** du parc américain
 - **3,6 %** du plus grand centre américain
 - **29 %** d'un centre moyen américain
-
 :::
-:::
+:::::
 
 ## Campus IA : le projet de Fouju (Seine-et-Marne)
 
-::: {.columns}
+::::: columns
 ::: {.column width="55%"}
-
 - **Porteurs** : MGX (fonds émirati), Bpifrance, Mistral AI, Nvidia
 - **Coût estimé** : 30 à 50 Md€, majoritairement financés par MGX
-- **Puissance** : jusqu'à **1,4 GW**, dont 700 MW déjà sécurisés auprès de RTE
-- **Surface** : ~90 ha, plus de 10 bâtiments de data centers
+- **Puissance** : jusqu'à **1,4 GW**, dont 700 MW déjà sécurisés auprès
+  de RTE
+- **Surface** : \~90 ha, plus de 10 bâtiments de data centers
 - **Calendrier** : première mise en service en **2028**, seconde en 2029
 - Refroidissement annoncé sans eau douce (affirmation du porteur)
 - Opposition locale organisée, recours en préparation
-
 :::
-::: {.column width="43%"}
 
+::: {.column width="43%"}
 ![](www/carte-fouju-sat.png){width="94%"}
 
 Fond © Esri, Maxar ; emprise OpenStreetMap (≈ 78 ha).
 
-1,4 GW, c'est ≈ **la puissance d'un réacteur nucléaire**,
-**45 fois** la capacité IA installée en France (31 MW).
-Garni comme les grands centres américains actuels
-(≈ 1,1 M éq. H100 par GW), il vaudrait **≈ 850 éq. JZ4** —
-un Colossus 2 français.
-
+1,4 GW, c'est ≈ **la puissance d'un réacteur nucléaire**, **45 fois** la
+capacité IA installée en France (31 MW). Garni comme les grands centres
+américains actuels (≈ 1,1 M éq. H100 par GW), il vaudrait **≈ 850 éq.
+JZ4** — un Colossus 2 français.
 :::
-:::
+:::::
 
 ## Sesterce : 1,5 GW annoncés d'ici 2030
 
-::: {.columns}
+::::: columns
 ::: {.column width="55%"}
+| Site                | Horizon  | Puissance       | GPU          |
+|---------------------|----------|-----------------|--------------|
+| Valence (Rovaltain) | fin 2026 | ≈ 100 MW (est.) | 40 000       |
+| Grand Est, 2 sites  | 2028     | 600 MW          | 500 000      |
+| Grand Est           | 2030     | 1 200 MW        | \> 1 million |
+| Sud de la France    | 2030     | 250 MW          | 200 000      |
+| Bosquel (Somme)     | annoncé  | 1 000 MW        | —            |
 
-| Site | Horizon | Puissance | GPU |
-|---|---|---|---|
-| Valence (Rovaltain) | fin 2026 | ≈ 100 MW (est.) | 40 000 |
-| Grand Est, 2 sites | 2028 | 600 MW | 500 000 |
-| Grand Est | 2030 | 1 200 MW | > 1 million |
-| Sud de la France | 2030 | 250 MW | 200 000 |
-| Bosquel (Somme) | annoncé | 1 000 MW | — |
-
-Plan annoncé en février 2025 : **52 Md€**, **1,5 GW** et
-**1,2 million de GPU** en France à 2030, 5 000 emplois ;
-Bosquel (1 GW, avec SoftBank selon la presse) s'ajouterait.
-
+Plan annoncé en février 2025 : **52 Md€**, **1,5 GW** et **1,2 million
+de GPU** en France à 2030, 5 000 emplois ; Bosquel (1 GW, avec SoftBank
+selon la presse) s'ajouterait.
 :::
+
 ::: {.column width="43%"}
+À 1,5 GW, le plan ≈ **le projet de Fouju** (1,4 GW), soit ≈ **900 éq.
+JZ4** — au-delà de Colossus 2 en puissance électrique (1 246 MW).
 
-À 1,5 GW, le plan ≈ **le projet de Fouju** (1,4 GW),
-soit ≈ **900 éq. JZ4** — au-delà de Colossus 2 en
-puissance électrique (1 246 MW).
+Mais les annonces ne se tiennent pas : ≈ 1 million de GB200 réclamerait
+2 à 3 GW (1,7 à 2,7 kW par superchip), davantage que les 1,2 GW du Grand
+Est. Epoch AI relève le même décalage.
 
-Mais les annonces ne se tiennent pas : ≈ 1 million de GB200
-réclamerait 2 à 3 GW (1,7 à 2,7 kW par superchip), davantage
-que les 1,2 GW du Grand Est. Epoch AI relève le même décalage.
-
-Et seul Valence (450 M€) est engagé ; le reste dépend du
-raccordement RTE et du financement.
-
+Et seul Valence (450 M€) est engagé ; le reste dépend du raccordement
+RTE et du financement.
 :::
-:::
+:::::
+
+## Le "pipeline" français
+
+- **Bruyères-le-Châtel (Mistral/Eclairion)** : phase 1 de 44 MW et 13
+  800 GB300, 830 M\$ de dette levés en mars 2026 ; cible de 1,4 GW avant
+  2030
+- **Fluidstack** : protocole d'accord pour 1 GW, ≈ 500 000 GB200
+- **Sesterce** : plan de 1,5 GW à 2030, détaillé plus haut
+- **Sommet IA de février 2025** : 109 Md€ annoncés (MGX 30–50,
+  Brookfield 20, Bpifrance 10, Microsoft 4, Iliad-Orange-Thales 3, AWS
+  1,2)
+- Côté public : exascale européen « Alice Recoque » (GENCI/CEA, puces
+  AMD), candidature française aux « AI gigafactories » de l'UE
+
+Ces annonces (surtout Fluidstack et Sesterce) restent des intentions,
+conditionnées au raccordement électrique et au financement.
+
+# L'énergie
 
 ## Les projections RTE : une révision en forte hausse {.smaller}
 
-::: {.columns}
+::::: columns
 ::: {.column width="75%"}
-
 ```{r}
 #| label: rte-trajectoires
 #| fig-asp: 0.7
@@ -898,35 +960,29 @@ histo <- tibble(annee = 2024, twh = 4.5,
                  lecture = "Les hypothèses hautes du Bilan prévisionnel 2025 deviennent la médiane de décembre 2026 : 15 TWh en 2030, 50 TWh en 2050, contre ≈ 5 TWh anticipés en 2050 dans l'édition de 2021 des Futurs énergétiques.")) |>
   girafy(r = -1)
 ```
-
 :::
+
 ::: {.column width="25%"}
+En 2021, RTE projetait ≈ **5 TWh** de centres de données en 2050. En
+décembre 2026 : **35 à 75 TWh**, jusqu'à **15 fois plus**.
 
-En 2021, RTE projetait ≈ **5 TWh** de centres de données
-en 2050. En décembre 2026 : **35 à 75 TWh**,
-jusqu'à **15 fois plus**.
+La révision de décembre 2026 fait des hypothèses hautes du Bilan
+prévisionnel 2025 la nouvelle **médiane** : 15 TWh en 2030 (10–15 TWh
+dans le BP 2025), 41 TWh en 2040, 50 TWh en 2050.
 
-La révision de décembre 2026 fait des hypothèses hautes
-du Bilan prévisionnel 2025 la nouvelle **médiane** :
-15 TWh en 2030 (10–15 TWh dans le BP 2025),
-41 TWh en 2040, 50 TWh en 2050.
+À tous les usages, les besoins électriques sont rehaussés de **+130 à
+170 TWh** à 2050 ; les centres de données y contribuent pour beaucoup.
 
-À tous les usages, les besoins électriques sont
-rehaussés de **+130 à 170 TWh** à 2050 ;
-les centres de données y contribuent pour beaucoup.
-
-≈ **4,5 GW** de grands centres attendus en service
-fin 2030 (sites fast-track), avec un taux d'utilisation
-de la puissance de **20 à 25 %**.
-
+≈ **4,5 GW** de grands centres attendus en service fin 2030 (sites
+fast-track), avec un taux d'utilisation de la puissance de **20 à 25
+%**.
 :::
-:::
+:::::
 
 ## Annonces contre réalisations : la file d'attente {.smaller}
 
-::: {.columns}
+::::: columns
 ::: {.column width="75%"}
-
 ```{r}
 #| label: rte-file
 #| fig-asp: 0.7
@@ -972,36 +1028,32 @@ file_rte <- tribble(
                note = "Puissances de raccordement réservées ou demandées, non comparables entre elles (engagements fermes vs intentions) ; la barre rouge est une puissance attendue en service, en hypothèse médiane.")) |>
   girafy(r = -1)
 ```
-
 :::
+
 ::: {.column width="25%"}
+{{< fa warning >}} **Une réservation n'est pas une consommation** : les
+sites raccordés depuis 2–3 ans ne soutirent que **\~20 %** de la
+puissance demandée + projets « fantômes » et jeux concurrentiels
 
-{{< fa warning >}} **Une réservation n'est pas une consommation** :
-les sites raccordés depuis 2–3 ans ne soutirent que
-**~20 %** de la puissance demandée + projets
-« fantômes » et jeux concurrentiels
-
-Les délais : **3 à 7 ans** pour raccorder un datacenter,
-jusqu'à **9 ans en Île-de-France** — (7 GW en attente, 1,2 GW conventionnés).
+Les délais : **3 à 7 ans** pour raccorder un datacenter, jusqu'à **9 ans
+en Île-de-France** — (7 GW en attente, 1,2 GW conventionnés).
 
 21 GW (réservés, octobre 2026) **≈ 185 TWh** (74 TWh à 40% de charge),
-soit 40%  de la conso. française !
-
+soit 40% de la conso. française !
 
 {{< fa arrow-right >}} premier prêt, premier servi
 
 {{< fa arrow-right >}} fast-track 400 kV
 
-{{< fa arrow-right >}} depuis mi-2025, la CRE peut réduire les puissances sous-utilisées
-
+{{< fa arrow-right >}} depuis mi-2025, la CRE peut réduire les
+puissances sous-utilisées
 :::
-:::
+:::::
 
 ## Le Shift Project : la question de l'électricité {.smaller}
 
-::: {.columns}
+::::: columns
 ::: {.column width="75%"}
-
 ```{r}
 #| label: shift
 #| fig-asp: 0.7
@@ -1038,31 +1090,27 @@ shift <- tribble(
                note = "Scénarios différenciés par le taux de concrétisation des réservations RTE (cible : 15 %, tendanciel bas : 30 %, haut : 60 %).")) |>
   girafy(r = -1)
 ```
-
 :::
+
 ::: {.column width="25%"}
+Réservations de puissance auprès de RTE : **5 GW fin 2024 → 21 GW en
+octobre 2026**, 32 GW attendus cumulés en 2030.
 
-Réservations de puissance auprès de RTE :
-**5 GW fin 2024 → 21 GW en octobre 2026**,
-32 GW attendus cumulés en 2030.
-
-Le rapport d'octobre 2025 chiffrait déjà la tension : tenir les objectifs
-climatiques exigerait de limiter le secteur à **9,3 TWh dès 2030**
-(contre 23 TWh dans le tendanciel), sinon **+67 % d'émissions**
+Le rapport d'octobre 2025 chiffrait déjà la tension : tenir les
+objectifs climatiques exigerait de limiter le secteur à **9,3 TWh dès
+2030** (contre 23 TWh dans le tendanciel), sinon **+67 % d'émissions**
 en 2030 au lieu de −30 %.
 
-En cas d'électrification forte et de renouvelables limités,
-le déficit électrique atteindrait **≈ 8 TWh en 2035** :
-l'arbitrage se fera contre les autres usages (la conso total en France est d'approx. 450 TWh).
-
+En cas d'électrification forte et de renouvelables limités, le déficit
+électrique atteindrait **≈ 8 TWh en 2035** : l'arbitrage se fera contre
+les autres usages (la conso total en France est d'approx. 450 TWh).
 :::
-:::
+:::::
 
 ## L'Europe : le même embouteillage électrique {.smaller}
 
-::: {.columns}
+::::: columns
 ::: {.column width="75%"}
-
 ```{r}
 #| label: europe-file
 #| fig-asp: 0.72
@@ -1108,37 +1156,19 @@ tot <- euro |> group_by(pays) |> summarise(total = sum(gw), .groups = "drop")
                lecture = "Le Danemark reçoit autant de demandes que sa pointe électrique multipliée par 8 : partout en Europe, la file d'attente dépasse les capacités du système.")) |>
   girafy(r = -1)
 ```
-
 :::
+
 ::: {.column width="25%"}
-
-- **Danemark** : 60 GW de demandes (dont 14 GW de
-  datacenters) pour une pointe de ≈ 7 GW — Energinet
-  a suspendu les nouveaux raccordements
-- **Norvège** : moratoire sur les nouvelles demandes
-  depuis début novembre 2026
+- **Danemark** : 60 GW de demandes (dont 14 GW de datacenters) pour une
+  pointe de ≈ 7 GW — Energinet a suspendu les nouveaux raccordements
+- **Norvège** : moratoire sur les nouvelles demandes depuis début
+  novembre 2026
 - **Royaume-Uni** : ≈ 50 GW en file d'attente
-- **Pays-Bas** : TenneT, 212 demandes pour ≈ 38 GW
-  (février 2026)
-- **France** : 33 GW tous projets, dont 21 GW réservés
-  aux centres de données
-
+- **Pays-Bas** : TenneT, 212 demandes pour ≈ 38 GW (février 2026)
+- **France** : 33 GW tous projets, dont 21 GW réservés aux centres de
+  données
 :::
-:::
-
-## Le "pipeline" français
-
-- **Bruyères-le-Châtel (Mistral/Eclairion)** : phase 1 de 44 MW et 13 800 GB300,
-  830 M$ de dette levés en mars 2026 ; cible de 1,4 GW avant 2030
-- **Fluidstack** : protocole d'accord pour 1 GW, ≈ 500 000 GB200
-- **Sesterce** : plan de 1,5 GW à 2030, détaillé plus haut
-- **Sommet IA de février 2025** : 109 Md€ annoncés (MGX 30–50, Brookfield 20,
-  Bpifrance 10, Microsoft 4, Iliad-Orange-Thales 3, AWS 1,2)
-- Côté public : exascale européen « Alice Recoque » (GENCI/CEA, puces AMD),
-  candidature française aux « AI gigafactories » de l'UE
-
-Ces annonces (surtout Fluidstack et Sesterce) restent des intentions,
-conditionnées au raccordement électrique et au financement.
+:::::
 
 ## Sources {.smaller}
 
@@ -1164,62 +1194,93 @@ fr <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ","
 h100_h <- g$total_tokens / 5000 / 3600
 ```
 
-
 <br>
 
 - Epoch AI — [AI data centers](https://epoch.ai/data/ai-data-centers),
-  [Machine learning hardware](https://epoch.ai/data/machine-learning-hardware),
-  [AI models](https://epoch.ai/data/ai-models), CC BY 4.0, téléchargés le 12/12/2026
-- Flopper — AI GPU datacenters in France ; Top500 ; DCD — Jean Zay H100 ;
+  [Machine learning
+  hardware](https://epoch.ai/data/machine-learning-hardware), [AI
+  models](https://epoch.ai/data/ai-models), CC BY 4.0, téléchargés le
+  12/12/2026
+- Flopper — AI GPU datacenters in France ; Top500 ; DCD — Jean Zay H100
+  ;
   [IDRIS](https://www.idris.fr/docs/jean-zay/jean-zay/jean-zay-presentation/)
-  (Jean Zay, 125,9 PFlop/s) ; [GENCI/CNRS](https://www.genci.fr/en/news/genci-and-cnrs-choose-eviden-make-jean-zay-supercomputer-one-most-powerful-france)
+  (Jean Zay, 125,9 PFlop/s) ;
+  [GENCI/CNRS](https://www.genci.fr/en/news/genci-and-cnrs-choose-eviden-make-jean-zay-supercomputer-one-most-powerful-france)
   (extension Eviden, 40 M€, France 2030) ; Usine Nouvelle (1,4 MW) ;
-  [Wikipédia](https://fr.wikipedia.org/wiki/Jean_Zay_(supercalculateur)) (chaleur récupérée) ;
-  [vidéo « Jean Zay 4 »](https://lejournal.cnrs.fr/videos/jean-zay-4-supercalculateur-le-plus-puissant-de-france)
-  (CNRS Le Journal, CNRS Images 2025, réal. Julien Moro — extrait 0:38–0:49 en boucle)
-- [Campus IA de Fouju : carte des méga-projets IA (TechPi)](https://techpi.fr/carte-data-centers-france-projets-ia/) ;
-  [concertation publique (La Fibre)](https://lafibre.info/datacenter/datacenter-de-1400-mw-pour-lintelligence-artificielle/) ;
-  [France 3 Paris Île-de-France](https://france3-regions.franceinfo.fr/paris-ile-de-france/c-est-10-a-15-fois-plus-gros-qu-un-data-center-classique-la-contestation-s-organise-contre-un-gigantesque-projet-de-centre-de-donnees-pour-l-ia-3407471.html) ;
-  [Basta !](https://basta.media/hors-norme-gigantesque-projet-campus-IA-relance-lutte-contre-data-centers)
-- [The Shift Project — « IA, données, calcul » (octobre 2025) et « Déploiement actuel et à venir des centres de données en France » (novembre 2026)](https://theshiftproject.org/) ;
-  [lecture des scénarios (Pilotable.fr)](https://pilotable.fr/centres-donnees-scenarios-shift-project/) ;
-  [Tecsol Quotidien](https://tecsol-quotidien.fr/data-centers-leur-consommation-electrique-pourrait-atteindre-celle-de-toute-lindustrie-francaise-en-2050/)
-- RTE — [Bilan prévisionnel 2025-2035, chapitre « La consommation d'électricité »](https://www.rte-france.com/analyses-etalons/bilan-previsionnel/) (déc. 2025) ;
-  « Actualisation des Futurs énergétiques — point d'étape » (déc. 2026) :
-  trajectoires des centres de données sur sites dédiés
-- File d'attente et raccordement : [Banque des Territoires](https://www.banquedesterritoires.fr/data-centers-le-reseau-electrique-francais-peut-il-suivre-la-ruee-vers-lia) ;
-  [Sia Partners](https://www.sia-partners.com/system/files/document_download/file/2026-05/Les%20data%20centers%2C%20r%C3%A9v%C3%A9lateurs%20des%20tensions%20du%20num%C3%A9rique-vf.pdf) ;
-  CRE (réduction des puissances sous-utilisées, fast-track 400 kV) ;
-  délais : [Techniques de l'Ingénieur](https://www.techniques-ingenieur.fr/actualite/articles/les-operateurs-de-datacenters-font-face-a-des-delais-de-raccordement-qui-sallongent-156141/), [Clubic](https://www.clubic.com/actualite-641794-pourquoi-faut-il-jusqu-a-neuf-ans-pour-raccorder-un-data-center-en-ile-de-france.html)
-- Europe : [S&P Global](https://www.spglobal.com/energy/en/news-research/latest-news/electric-power/112726-europes-data-center-demand-tests-grid-limit-drives-new-approaches-experts) ;
-  [The Next Web](https://thenextweb.com/news/denmark-data-centre-grid-pause-ai-energy) et [Tom's Hardware](https://www.tomshardware.com/tech-industry/artificial-intelligence/denmark-presses-pause-on-new-data-center-grid-connections-as-total-requests-hit-60-gw-nordic-nation-is-the-latest-to-put-the-brakes-on-ai-buildouts) (Danemark) ;
-  [Environment Energy Leader](https://www.environmentenergyleader.com/articles/45054-europe-has-power-to-spare-but-not-the-wires-to-move-it)
-- Tech-insider (109 Md€, Mistral 830 M$) ; SDxCentral (Fluidstack) ; Interface (AI gigafactories) ;
-  DCmag et Le Journal des Entreprises (plan Sesterce) ; DCPulse (Bosquel)
-- [Artificial Analysis](https://artificialanalysis.ai/articles/mistral-large-4-france-ai)
-  (indice d'intelligence, Mistral Large 4) ;
-  [AA — Mistral 5 Flash et Nano](https://artificialanalysis.ai/articles/mistral-5-flash-and-nano)
-  (sortie de Mistral 5, 17/12/2026) ;
-  [Mistral — annonce Mistral 5](https://mistral.ai/news/mistral-5) (preview, prix) ;
+  [Wikipédia](https://fr.wikipedia.org/wiki/Jean_Zay_(supercalculateur))
+  (chaleur récupérée) ; [vidéo « Jean Zay 4
+  »](https://lejournal.cnrs.fr/videos/jean-zay-4-supercalculateur-le-plus-puissant-de-france)
+  (CNRS Le Journal, CNRS Images 2025, réal. Julien Moro — extrait
+  0:38–0:49 en boucle)
+- [Campus IA de Fouju : carte des méga-projets IA
+  (TechPi)](https://techpi.fr/carte-data-centers-france-projets-ia/) ;
+  [concertation publique (La
+  Fibre)](https://lafibre.info/datacenter/datacenter-de-1400-mw-pour-lintelligence-artificielle/)
+  ; [France 3 Paris
+  Île-de-France](https://france3-regions.franceinfo.fr/paris-ile-de-france/c-est-10-a-15-fois-plus-gros-qu-un-data-center-classique-la-contestation-s-organise-contre-un-gigantesque-projet-de-centre-de-donnees-pour-l-ia-3407471.html)
+  ; [Basta
+  !](https://basta.media/hors-norme-gigantesque-projet-campus-IA-relance-lutte-contre-data-centers)
+- [The Shift Project — « IA, données, calcul » (octobre 2025) et «
+  Déploiement actuel et à venir des centres de données en France »
+  (novembre 2026)](https://theshiftproject.org/) ; [lecture des
+  scénarios
+  (Pilotable.fr)](https://pilotable.fr/centres-donnees-scenarios-shift-project/)
+  ; [Tecsol
+  Quotidien](https://tecsol-quotidien.fr/data-centers-leur-consommation-electrique-pourrait-atteindre-celle-de-toute-lindustrie-francaise-en-2050/)
+- RTE — [Bilan prévisionnel 2025-2035, chapitre « La consommation
+  d'électricité
+  »](https://www.rte-france.com/analyses-etalons/bilan-previsionnel/)
+  (déc. 2025) ; « Actualisation des Futurs énergétiques — point d'étape
+  » (déc. 2026) : trajectoires des centres de données sur sites dédiés
+- File d'attente et raccordement : [Banque des
+  Territoires](https://www.banquedesterritoires.fr/data-centers-le-reseau-electrique-francais-peut-il-suivre-la-ruee-vers-lia)
+  ; [Sia
+  Partners](https://www.sia-partners.com/system/files/document_download/file/2026-05/Les%20data%20centers%2C%20r%C3%A9v%C3%A9lateurs%20des%20tensions%20du%20num%C3%A9rique-vf.pdf)
+  ; CRE (réduction des puissances sous-utilisées, fast-track 400 kV) ;
+  délais : [Techniques de
+  l'Ingénieur](https://www.techniques-ingenieur.fr/actualite/articles/les-operateurs-de-datacenters-font-face-a-des-delais-de-raccordement-qui-sallongent-156141/),
+  [Clubic](https://www.clubic.com/actualite-641794-pourquoi-faut-il-jusqu-a-neuf-ans-pour-raccorder-un-data-center-en-ile-de-france.html)
+- Europe : [S&P
+  Global](https://www.spglobal.com/energy/en/news-research/latest-news/electric-power/112726-europes-data-center-demand-tests-grid-limit-drives-new-approaches-experts)
+  ; [The Next
+  Web](https://thenextweb.com/news/denmark-data-centre-grid-pause-ai-energy)
+  et [Tom's
+  Hardware](https://www.tomshardware.com/tech-industry/artificial-intelligence/denmark-presses-pause-on-new-data-center-grid-connections-as-total-requests-hit-60-gw-nordic-nation-is-the-latest-to-put-the-brakes-on-ai-buildouts)
+  (Danemark) ; [Environment Energy
+  Leader](https://www.environmentenergyleader.com/articles/45054-europe-has-power-to-spare-but-not-the-wires-to-move-it)
+- Tech-insider (109 Md€, Mistral 830 M\$) ; SDxCentral (Fluidstack) ;
+  Interface (AI gigafactories) ; DCmag et Le Journal des Entreprises
+  (plan Sesterce) ; DCPulse (Bosquel)
+- [Artificial
+  Analysis](https://artificialanalysis.ai/articles/mistral-large-4-france-ai)
+  (indice d'intelligence, Mistral Large 4) ; [AA — Mistral 5 Flash et
+  Nano](https://artificialanalysis.ai/articles/mistral-5-flash-and-nano)
+  (sortie de Mistral 5, 17/12/2026) ; [Mistral — annonce Mistral
+  5](https://mistral.ai/news/mistral-5) (preview, prix) ;
   [Fortune](https://fortune.com/2026/10/29/mistral-releases-new-model-large-4-and-claims-top-open-model-for-agentic-coding-and-cyber-defense/)
-  (Large 4 en poids ouverts) ; [docs Mistral](https://docs.mistral.ai/inference/pricing) (tarifs API) ;
-  [kingy.ai — tests Vals](https://kingy.ai/blog/mistral-large-4-specs-benchmarks-pricing/) (Terminal-Bench indépendant) ;
-  comparateur de modèles (fichier Excel du projet, feuilles Comparateur,
-  Résultats IA et Sources) pour les coûts d'entraînement et les coûts de
-  calcul des résultats mathématiques récents (NPR, VentureBeat, DataCamp,
-  LessWrong, Neowin, The Decoder)
+  (Large 4 en poids ouverts) ; [docs
+  Mistral](https://docs.mistral.ai/inference/pricing) (tarifs API) ;
+  [kingy.ai — tests
+  Vals](https://kingy.ai/blog/mistral-large-4-specs-benchmarks-pricing/)
+  (Terminal-Bench indépendant) ; comparateur de modèles (fichier Excel
+  du projet, feuilles Comparateur, Résultats IA et Sources) pour les
+  coûts d'entraînement et les coûts de calcul des résultats
+  mathématiques récents (NPR, VentureBeat, DataCamp, LessWrong, Neowin,
+  The Decoder)
 - Code et données : github.com/xtimbeau/ia
 
 <br>
 
 ::: {.callout-note appearance="minimal"}
 **Réalisation assistée par IA** : moteur **GLM 5.3 Flash** (Zhipu) —
-  `r fr(g$request_count, 0)` requêtes, **`r fr(g$total_tokens / 1e6, 0)` millions
-  de tokens** (`r fr(100 * g$cache_read_tokens / g$total_tokens, 0)` % lus en cache)
-  et **`r fr(g$total_cost_usd)` \$ au tarif API** (0,55 \$/M en sortie,
-  0,033 \$/M en lecture de cache, 0,165 \$/M en écriture), soit
-  **≈ `r fr(h100_h, 1)` h d'un H100** (≈ 5 000 tokens/s, cf. plus haut) ;
-  auxquels s'ajoutent `r fr(h$request_count, 0)` requêtes à Claude Haiku 5.5
-  (`r fr(h$total_tokens / 1e6, 1)` M tokens, `r fr(h$total_cost_usd)` \$) pour
-  l'exploration, soit **`r fr(g$total_cost_usd + h$total_cost_usd)` \$** au total.
+`r fr(g$request_count, 0)` requêtes, **`r fr(g$total_tokens / 1e6, 0)`
+millions de tokens**
+(`r fr(100 * g$cache_read_tokens / g$total_tokens, 0)` % lus en cache)
+et **`r fr(g$total_cost_usd)` \$ au tarif API** (0,55 \$/M en sortie,
+0,033 \$/M en lecture de cache, 0,165 \$/M en écriture), soit **≈
+`r fr(h100_h, 1)` h d'un H100** (≈ 5 000 tokens/s, cf. plus haut) ;
+auxquels s'ajoutent `r fr(h$request_count, 0)` requêtes à Claude Haiku
+5.5 (`r fr(h$total_tokens / 1e6, 1)` M tokens, `r fr(h$total_cost_usd)`
+\$) pour l'exploration, soit
+**`r fr(g$total_cost_usd + h$total_cost_usd)` \$** au total.
 :::
