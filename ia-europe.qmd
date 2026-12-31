@@ -69,7 +69,7 @@ Cependant, le développement de modèles par des modèles peut provoquer une acc
 
 <br>
 
-Une ingénérie matérielle. Aujourd'hui la part de marché de Nvidia dans le calcul IA est de l'ordre de 80% (Epoch AI). Les Etat-Unis sont dasn une stratégie de limitation des exportations et du contrôle des usages qui passera peut être demain par des utilisations administrées des puces Nvidia (ce qui changerait le modèle économique de Nvidia et permettrait/obligerait des *backdoor* et des *killswitch* dans les prochaines générations de puces).
+Une ingénérie matérielle. Aujourd'hui la part de marché de Nvidia dans le calcul IA est un peu inférieure à 70% (Epoch AI). Les Etat-Unis sont dasn une stratégie de limitation des exportations et du contrôle des usages qui passera peut être demain par des utilisations administrées des puces Nvidia (ce qui changerait le modèle économique de Nvidia et permettrait/obligerait des *backdoor* et des *killswitch* dans les prochaines générations de puces).
 
 Les concurrents restent assez limités et surtout portés par des géants américains (Google et Amazon notamment). La Chine investit probablement massivement (d'après Jesen Huang, qui plaide pour l'absence de restriction à l'exportation).
 
@@ -428,6 +428,129 @@ d$gpu |>
 Le H200, le B200, le GB300 font mieux ; l'A100 moins. Le H100 reste la
 base de comparaison : rien ne l'enterre, aucun concurrent n'est dominant
 sur tous les usages.
+
+## Efficacité énergétique des générations de puces {.smaller}
+
+::: {.columns}
+
+:::: {.column width="75%"}
+```{r}
+#| label: efficacite-puces
+#| fig-asp: 0.7
+cc <- cols4all::c4a("tableau.10")
+pal_effi <- c(NVIDIA = cc[1], Google = cc[3], AMD = cc[4],
+              Amazon = cc[2], Huawei = cc[5])
+
+effi <- d$efficacite |>
+  mutate(infobulle = str_c("<b>", nom, "</b> (", fabricant, ", ", annee, ")<br>",
+                           fmt_val(efficacite, digits = 2),
+                           " TFLOP/s BF16 par watt<br>",
+                           fmt_val(bf16_tflops, digits = 0), " TFLOP/s · ",
+                           fmt_val(watt, digits = 0), " W"))
+
+(ggplot(effi) +
+    theme_ofce(base_size = 18) +
+  aes(sortie, efficacite, color = fabricant, fill = fabricant,
+      tooltip = infobulle, data_id = nom) +
+  geom_path(
+    aes(group = fabricant),
+    data = filter(effi, fabricant == "NVIDIA") |> arrange(sortie),
+    linewidth = 0.5, alpha = 0.5, show.legend = FALSE) +
+    geom_point_interactive(shape = 21, size = 2.2, col = "white",
+                           stroke = 0.4, hover_nearest = TRUE) +
+    ggrepel::geom_text_repel(aes(label = nom), size = 2.6, family = "Open Sans",
+                             segment.color = "grey60", min.segment.length = 0.1,
+                             max.overlaps = 20, show.legend = FALSE) +
+    theme(
+      legend.position = "bottom",
+      legend.direction = "horizontal") +
+    scale_color_manual(aesthetics = c("color", "fill"), values = pal_effi,
+                       name = NULL) +
+    scale_ofce_date(date_breaks = "2 years", date_minor_breaks = "1 year") +
+    scale_y_log10(
+      labels = ~fmt_pct(10^(.x-1.41)),
+      breaks = c(0.3, 0.5, 1, 1.496)*1.41,
+      limits = c(0.3, NA)) +
+    xlab(NULL) +
+    ylab("TFLOP/s BF16 par watt") +
+    ofce_caption(source = "Epoch AI, « Machine learning hardware », téléchargé le {aujourdhui}, CC BY 4.0",
+                 note = "Performance crête en BF16 divisée par le TDP annoncé par le constructeur.",
+                 lecture = "Un point = une génération de puce de centre de données ; la ligne relie les générations NVIDIA.")) |>
+  girafy(r = 1.5)
+```
+::::
+:::: {.column width="25%"}
+
+<br>
+
+De la V100 (2017) au B200 (2024), l'efficacité énergétique est
+multipliée par plus de 50 ; de l'H100 (2022) au B200, par près de 5.
+Mais le progrès ralentit : le H200 offre la même efficacité que le H100
+(même puce, plus de mémoire), et le GB300 consomme 40 % de plus que le
+B200 pour un calcul BF16 à peine supérieur. L'efficacité n'est pas un
+monopole de NVIDIA : les TPU de Google et l'AMD MI350X font mieux à date
+comparable.
+::::
+:::
+## Part de marché : NVIDIA face à Google, AMD et les autres {.smaller} 
+
+::: {.columns}
+
+:::: {.column width="75%"}
+
+```{r}
+#| label: parts-marche
+#| fig-asp: 0.7
+pal6 <- c(pal_effi, Cambricon = "#B4B1B8")
+
+parts <- d$chips |>
+  mutate(designer = recode(designer, Nvidia = "NVIDIA"),
+         tri = str_c("T", quarter(fin), " ", year(fin))) |>
+  group_by(fin) |>
+  mutate(part = 100 * h100e / sum(h100e)) |>
+  ungroup() |>
+  mutate(infobulle = str_c("<b>", designer, "</b> — ", tri,
+                           "<br>", fmt_val(part, digits = 1), " % du calcul livré",
+                           "<br>", fmt_val(unites, digits = 0), " puces · ",
+                           fmt_val(h100e, digits = 0), " éq. H100"))
+
+(ggplot(parts) +
+  aes(fin, part, color = designer, fill = designer,
+      tooltip = infobulle, data_id = str_c(designer, fin)) +
+  geom_line(linewidth = 0.25, alpha = 0.6) +
+  geom_col_interactive(
+    aes(x = fin, y = part, data_id = designer),
+    position = "stack",
+    width = 365/8,
+    shape = 21, col = "white", linewidth = 0.25,
+    size = 1.6, hover_nearest = TRUE) +
+  theme_ofce(
+    base_size = 18,
+    legend.position = "bottom",
+    legend.direction = "horizontal",
+    legend.key.width = unit(12, "pt")) +
+  scale_color_manual(aesthetics = c("color", "fill"), values = pal6,
+                     name = NULL) +
+  scale_ofce_date(date_breaks = "1 year", date_minor_breaks = "3 months") +
+  scale_y_continuous(limits = c(0, NA), labels = ~ str_c(.x, "%")) +
+  xlab(NULL) +
+  ylab("Part du calcul livré (éq. H100)") +
+  ofce_caption(source = "Epoch AI, « AI chip sales », téléchargé le {aujourdhui}, CC BY 4.0",
+               note = "Estimations d'Epoch AI, les plus incertaines pour Amazon, Huawei et Cambricon ; Google est estimé via les revenus de Broadcom. Dernier trimestre complet : T2 2026.",
+               lecture = "Part de chaque concepteur dans le calcul (équivalents H100) des puces livrées chaque trimestre. Les puces maison (TPU de Google, Trainium d'Amazon, Ascend de Huawei) ne passent pas par le marché : la part de NVIDIA sur le seul marché marchand est plus élevée.")) |>
+  girafy(r = 1.5)
+```
+::::
+:::: {.column width="25%"}
+
+<br>
+
+Au T2 2026, NVIDIA pèse **62 %** du calcul livré (Google **26 %**, Amazon
+**5 %**, AMD **4 %**, Huawei **3 %**), et **66 %** du parc installé cumulé
+depuis 2022 (Google **20 %**). La part de Google monte vite : 14 % du
+calcul livré début 2024, 26 % deux ans plus tard.
+::::
+:::
 
 ## Jean Zay 4 : le « carreau » français (IDRIS, Orsay) {.smaller}
 
@@ -1200,7 +1323,8 @@ h100_h <- g$total_tokens / 5000 / 3600
   [Machine learning
   hardware](https://epoch.ai/data/machine-learning-hardware), [AI
   models](https://epoch.ai/data/ai-models), CC BY 4.0, téléchargés le
-  12/12/2026
+  12/12/2026 ; [AI chip sales](https://epoch.ai/data/ai-chip-sales),
+  CC BY 4.0, téléchargé le 28/12/2026
 - Flopper — AI GPU datacenters in France ; Top500 ; DCD — Jean Zay H100
   ;
   [IDRIS](https://www.idris.fr/docs/jean-zay/jean-zay/jean-zay-presentation/)

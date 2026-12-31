@@ -1,0 +1,20 @@
+{
+  "timing": [0.4938],
+  "date": ["2026-12-28 16:44:19.496791"],
+  "size": [32152],
+  "args": [],
+  "lapse": ["never"],
+  "src": ["data/epoch.r"],
+  "src_hash": ["7c10e3cef433333846fdd7afb56e2776138a78c0"],
+  "arg_hash": ["4262323b"],
+  "track_hash": [0],
+  "track": [],
+  "wd": ["file"],
+  "qmd_file": [],
+  "src_in": ["project"],
+  "data_hash": ["13427ccd7baff676389dc3f0ebfacaa2"],
+  "priority": [10],
+  "file_size": [6073],
+  "data_date": ["2026-12-28 16:44:19.537702"],
+  "data_file": ["epoch-4262323b_13427ccd7baff676389dc3f0ebfacaa2.qs2"]
+}
